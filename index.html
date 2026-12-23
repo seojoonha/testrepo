@@ -82,6 +82,15 @@
 
   /* ================= 학습지 (A4) ================= */
   #worksheets { padding: 18px 12px 40px; }
+  /* ===== 화면(모바일): 문서 가로 넘침을 막고 시트를 화면 폭에 맞춰 축소 =====
+     A4 시트(210mm)가 모바일 뷰포트보다 넓어 문서 전체가 가로로 넓어지면
+     상단 sticky 컨트롤 바가 뷰포트 폭에만 갇혀 왼쪽에 붙는다.
+     화면에서만 #worksheets 안에서 가로 스크롤을 가두고, 시트는 JS가 계산한
+     --sheet-scale(zoom)로 화면 폭에 맞춘다. 인쇄(@media print)에는 적용되지 않는다. */
+  @media screen {
+    #worksheets { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sheet { zoom: var(--sheet-scale, 1); }
+  }
   .sheet {
     position: relative;
     width: 210mm; height: 297mm;
@@ -115,7 +124,7 @@
   }
   .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .qr-link { display: block; line-height: 0; color: inherit; }
-  .qr-link svg { width: 30mm; height: 30mm; display: block; }
+  .qr-link svg { width: 37mm; height: 37mm; display: block; }
   .qr-label { font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--ink); }
 
   .name-row {
@@ -823,45 +832,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
 
 </script>
 <script>
-(function () {
+/* ============================================================
+   PT 공통 코어 — 유틸 · 학년 모듈 레지스트리 (외부 의존성 없음)
+   학년별 문제 생성기·렌더러·정답 직렬화는 js/gradeN.js 에서
+   PT.registerGrade({ ... }) 로 등록한다.
+   일반 script 태그(src="js/gradeN.js")로 로드하므로 http(s):// 뿐 아니라
+   로컬 file:// 로 열어도 CORS 오류 없이 동작한다.
+   ============================================================ */
+var PT = (function () {
   'use strict';
 
-  var UNITS = {
-    '초4': [
-      { key: 'u43', label: '3. 곱셈과 나눗셈', types: ['div', 'mul'] }
-    ],
-    '초5': [
-      { key: 'u51', label: '1. 자연수의 혼합계산', types: ['mx1', 'mx2', 'mx3', 'mx4', 'mx5'] },
-      { key: 'u55', label: '5. 분수의 덧셈과 뺄셈', types: ['fr1', 'fr2', 'fr3', 'fr4'] }
-    ]
-  };
-  function typeDef(key, grade, unitKey, unitLabel, label, count, cls, kind) {
-    return {
-      key: key, grade: grade, unitKey: unitKey, unitLabel: unitLabel, label: label,
-      count: count, cls: cls, kind: kind, titleFull: grade + ' 1학기 ' + unitLabel
-    };
-  }
-  var TYPES = {
-    div: typeDef('div', '초4', 'u43', '3. 곱셈과 나눗셈', '7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A', 20, 'cols-div', 'div'),
-    mul: typeDef('mul', '초4', 'u43', '3. 곱셈과 나눗셈', '1) 세 자리 수 × 두 자리 수 A', 15, 'cols-mul', 'mul'),
-    mx1: typeDef('mx1', '초5', 'u51', '1. 자연수의 혼합계산', '1) 덧셈과 뺄셈의 혼합 계산', 14, 'cols-mx', 'mixed'),
-    mx2: typeDef('mx2', '초5', 'u51', '1. 자연수의 혼합계산', '2) 곱셈과 나눗셈의 혼합 계산', 14, 'cols-mx', 'mixed'),
-    mx3: typeDef('mx3', '초5', 'u51', '1. 자연수의 혼합계산', '3) 덧셈, 뺄셈, 곱셈, 나눗셈의 혼합 계산', 14, 'cols-mx', 'mixed'),
-    mx4: typeDef('mx4', '초5', 'u51', '1. 자연수의 혼합계산', '4) ( )가 있는 혼합 계산', 14, 'cols-mx', 'mixed'),
-    mx5: typeDef('mx5', '초5', 'u51', '1. 자연수의 혼합계산', '5) { }가 있는 혼합 계산', 14, 'cols-mx', 'mixed'),
-    fr1: typeDef('fr1', '초5', 'u55', '5. 분수의 덧셈과 뺄셈', '1) 진분수의 덧셈 (다른 분모)', 16, 'cols-fr', 'frac'),
-    fr2: typeDef('fr2', '초5', 'u55', '5. 분수의 덧셈과 뺄셈', '2) 대분수의 덧셈 (받아올림 있음)', 16, 'cols-fr', 'frac'),
-    fr3: typeDef('fr3', '초5', 'u55', '5. 분수의 덧셈과 뺄셈', '3) 진분수의 뺄셈 (다른 분모)', 16, 'cols-fr', 'frac'),
-    fr4: typeDef('fr4', '초5', 'u55', '5. 분수의 덧셈과 뺄셈', '4) 대분수의 뺄셈 (받아내림 있음)', 16, 'cols-fr', 'frac')
-  };
+  var grades = {};      // '초4' -> [{ key, label, semester, types: [typeKey,...] }]
+  var gradeOrder = [];  // 등록 순서대로의 학년
+  var types = {};       // typeKey -> typeDef (공통 엔진이 쓰는 완성된 정의)
+  var modules = {};     // grade -> 학년 모듈 객체
+  var shortCodes = {};  // QR URL의 짧은 별칭 코드(?t=d 등) -> typeKey
 
-  var PAGE_CHOICES = [1, 2, 10, 30];
-  var DEFAULT_NOTICE = '시제품 · 초4 1학기 3. 곱셈과 나눗셈 / 초5 1학기 1. 자연수의 혼합계산 · 5. 분수의 덧셈과 뺄셈을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.';
-  var UNSUPPORTED_NOTICE = '시제품에서는 초4·초5 1학기만 지원합니다.';
-
-  var state = { grade: '초4', unitKey: 'u43', type: 'div', pageCount: 1, showAnswers: false, sheets: [] };
-
-  /* ---------------- 유틸 ---------------- */
+  /* ---------------- 공통 유틸 ---------------- */
   function el(tag, className, text) {
     var e = document.createElement(tag);
     if (className) e.className = className;
@@ -887,739 +874,117 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
   }
   function lcm(a, b) { return a / gcd(a, b) * b; }
 
-  /* ============================================================
-     혼합계산 수식 엔진 (파싱/출력/계산 순서별 단계 풀이)
-     ============================================================ */
-  var CMP_TO_OP = { p: '+', m: '-', x: '×', d: '÷' };
-  var OP_TO_CMP = { '+': 'p', '-': 'm', '×': 'x', '÷': 'd' };
-
-  function cloneNode(n) {
-    if (n.t === 'num') return { t: 'num', v: n.v };
-    if (n.t === 'grp') return { t: 'grp', p: n.p, e: cloneNode(n.e) };
-    return { t: 'expr', items: n.items.map(cloneNode), ops: n.ops.slice() };
-  }
-  function printNode(n) {
-    if (n.t === 'num') return String(n.v);
-    if (n.t === 'grp') return n.p + ' ' + printNode(n.e) + ' ' + (n.p === '(' ? ')' : '}');
-    var out = printNode(n.items[0]);
-    for (var i = 0; i < n.ops.length; i++) out += ' ' + n.ops[i] + ' ' + printNode(n.items[i + 1]);
-    return out;
-  }
-  function computeOp(op, a, b) {
-    if (op === '+') return { ok: true, v: a + b };
-    if (op === '-') return { ok: true, v: a - b };
-    if (op === '×') return { ok: true, v: a * b };
-    if (op === '÷') {
-      if (b < 2) return { ok: false };           // ÷ 0, ÷ 1 금지
-      if (a % b !== 0) return { ok: false };     // 나누어떨어져야 함
-      var qv = a / b;
-      if (qv < 2) return { ok: false };          // 몫이 1이 되는 지나치게 단순한 나눗셈도 피함
-      return { ok: true, v: qv };
-    }
-    return { ok: false };
-  }
-  // 계산 순서대로 한 번만 줄인다: 괄호 안쪽 먼저, 같은 층에서는 ×÷(왼쪽부터) → +-
-  function reduceTree(root) {
-    if (root.t === 'grp') {
-      var r = reduceTree(root.e);
-      if (!r.changed) return { node: root, changed: false };
-      if (r.bad) return { node: root, changed: true, bad: true };
-      if (r.node.t === 'num') return { node: r.node, changed: true }; // 괄호 안이 한 수가 되면 괄호 제거
-      return { node: { t: 'grp', p: root.p, e: r.node }, changed: true };
-    }
-    if (root.t === 'expr') {
-      for (var i = 0; i < root.items.length; i++) {
-        if (root.items[i].t === 'grp') {
-          var rr = reduceTree(root.items[i]);
-          if (rr.changed) {
-            if (rr.bad) return { node: root, changed: true, bad: true };
-            var its = root.items.slice();
-            its[i] = rr.node;
-            return { node: { t: 'expr', items: its, ops: root.ops.slice() }, changed: true };
-          }
-        }
-      }
-      if (root.ops.length === 0) return { node: root, changed: false };
-      var idx = -1;
-      for (var k = 0; k < root.ops.length; k++) {
-        if (root.ops[k] === '×' || root.ops[k] === '÷') { idx = k; break; }
-      }
-      if (idx < 0) idx = 0;
-      var l = root.items[idx], rgt = root.items[idx + 1];
-      if (l.t !== 'num' || rgt.t !== 'num') return { node: root, changed: false };
-      var res = computeOp(root.ops[idx], l.v, rgt.v);
-      if (!res.ok || res.v <= 0 || res.v > 999) return { node: root, changed: true, bad: true };
-      var items = root.items.slice(0, idx).concat([{ t: 'num', v: res.v }], root.items.slice(idx + 2));
-      var ops = root.ops.slice(0, idx).concat(root.ops.slice(idx + 1));
-      if (items.length === 1) return { node: items[0], changed: true };
-      return { node: { t: 'expr', items: items, ops: ops }, changed: true };
-    }
-    return { node: root, changed: false };
-  }
-  // 유효성(모든 중간값 > 0, 나눗셈 정수·제수>=2)까지 확인하며 단계 풀이 생성
-  function evalTree(root) {
-    var steps = [], cur = cloneNode(root), finalVal = null;
-    for (var guard = 0; guard < 60; guard++) {
-      var r = reduceTree(cur);
-      if (!r.changed) break;
-      if (r.bad) return { ok: false, steps: steps };
-      cur = r.node;
-      if (cur.t === 'num') { finalVal = cur.v; break; }
-      steps.push(printNode(cur));
-    }
-    if (finalVal === null) return { ok: false, steps: steps };
-    return { ok: true, steps: steps, answer: finalVal };
-  }
-  function nodeToCompact(n) {
-    if (n.t === 'num') return String(n.v);
-    if (n.t === 'grp') return (n.p === '(' ? 'a' : 'c') + nodeToCompact(n.e) + (n.p === '(' ? 'b' : 'e');
-    var s = nodeToCompact(n.items[0]);
-    for (var i = 0; i < n.ops.length; i++) s += OP_TO_CMP[n.ops[i]] + nodeToCompact(n.items[i + 1]);
-    return s;
-  }
-  function tokenizeMixedCompact(s) {
-    var toks = [], i = 0;
-    while (i < s.length) {
-      var ch = s.charAt(i);
-      if (ch >= '0' && ch <= '9') {
-        var j = i + 1;
-        while (j < s.length && s.charAt(j) >= '0' && s.charAt(j) <= '9') j++;
-        toks.push({ k: 'num', v: parseInt(s.slice(i, j), 10) });
-        i = j;
-      } else if (CMP_TO_OP[ch]) { toks.push({ k: 'op', v: CMP_TO_OP[ch] }); i++; }
-      else if (ch === 'a') { toks.push({ k: '(' }); i++; }
-      else if (ch === 'b') { toks.push({ k: ')' }); i++; }
-      else if (ch === 'c') { toks.push({ k: '{' }); i++; }
-      else if (ch === 'e') { toks.push({ k: '}' }); i++; }
-      else return null;
-    }
-    return toks;
-  }
-  function parseTokensToNode(toks) {
-    var pos = 0;
-    function parseExpr() {
-      var items = [parseTerm()], ops = [];
-      while (pos < toks.length && toks[pos].k === 'op') {
-        ops.push(toks[pos].v); pos++;
-        items.push(parseTerm());
-      }
-      return { t: 'expr', items: items, ops: ops };
-    }
-    function parseTerm() {
-      var tk = toks[pos];
-      if (!tk) throw new Error('eof');
-      if (tk.k === '(' || tk.k === '{') {
-        var p = tk.k; pos++;
-        var e = parseExpr();
-        var close = toks[pos] && toks[pos].k === (p === '(' ? ')' : '}');
-        if (!close) throw new Error('paren');
-        pos++;
-        return { t: 'grp', p: p, e: e };
-      }
-      if (tk.k === 'num') { pos++; return { t: 'num', v: tk.v }; }
-      throw new Error('token');
-    }
-    var root = parseExpr();
-    if (pos !== toks.length) throw new Error('trailing');
-    return root;
-  }
-  function parseMixedCompact(s) {
-    try {
-      var toks = tokenizeMixedCompact(s);
-      if (!toks || !toks.length) return null;
-      return parseTokensToNode(toks);
-    } catch (e) { return null; }
-  }
-
-  /* ---------------- 템플릿 (초5 혼합계산 4·5유형) ---------------- */
-  // 템플릿 문자: A~E(수 자리), + - × ÷, ( ) { }
-  function compileTemplate(tpl, ranges) {
-    tpl = tpl.replace(/\s+/g, '');
-    var letters = [], i = 0;
-    function parseExpr() {
-      var items = [parseTerm()], ops = [];
-      while (i < tpl.length && '+-×÷'.indexOf(tpl.charAt(i)) >= 0) {
-        ops.push(tpl.charAt(i)); i++;
-        items.push(parseTerm());
-      }
-      return { t: 'expr', items: items, ops: ops };
-    }
-    function parseTerm() {
-      var c = tpl.charAt(i);
-      if (c === '(' || c === '{') {
-        var p = c; i++;
-        var e = parseExpr();
-        var close = p === '(' ? ')' : '}';
-        if (tpl.charAt(i) !== close) throw new Error('template paren: ' + tpl);
-        i++;
-        return { t: 'grp', p: p, e: e };
-      }
-      if (c >= 'A' && c <= 'Z') {
-        var idx = letters.indexOf(c);
-        if (idx < 0) { idx = letters.length; letters.push(c); }
-        i++;
-        return { t: 'var', i: idx };
-      }
-      throw new Error('template token: ' + c + ' / ' + tpl);
-    }
-    var root = parseExpr();
-    if (i !== tpl.length) throw new Error('template trailing: ' + tpl);
-    return { root: root, letters: letters, ranges: ranges };
-  }
-  function fillVars(node, vals) {
-    if (node.t === 'var') return { t: 'num', v: vals[node.i] };
-    if (node.t === 'grp') return { t: 'grp', p: node.p, e: fillVars(node.e, vals) };
-    return { t: 'expr', items: node.items.map(function (x) { return fillVars(x, vals); }), ops: node.ops.slice() };
-  }
-  var T4_SPECS = [
-    ['(A+B)×C', { A: [2, 40], B: [2, 40], C: [2, 9] }],
-    ['(A-B)×C', { A: [10, 60], B: [2, 20], C: [2, 9] }],
-    ['(A+B)÷C', { A: [6, 60], B: [2, 40], C: [2, 12] }],
-    ['(A-B)÷C', { A: [10, 80], B: [2, 30], C: [2, 12] }],
-    ['A×(B+C)', { A: [2, 9], B: [2, 40], C: [2, 40] }],
-    ['A×(B-C)', { A: [2, 9], B: [10, 60], C: [2, 30] }],
-    ['A÷(B-C)', { A: [12, 99], B: [6, 40], C: [2, 30] }],
-    ['A-(B+C)', { A: [30, 99], B: [2, 40], C: [2, 40] }],
-    ['A-(B×C)', { A: [20, 99], B: [2, 9], C: [2, 9] }],
-    ['A÷(B×C)', { A: [12, 99], B: [2, 6], C: [2, 6] }],
-    ['(A+B)×C-D', { A: [2, 30], B: [2, 30], C: [2, 9], D: [2, 99] }],
-    ['(A-B)×C+D', { A: [10, 50], B: [2, 20], C: [2, 9], D: [2, 99] }],
-    ['D+(A+B)÷C', { A: [6, 60], B: [2, 40], C: [2, 12], D: [2, 99] }],
-    ['(A-B)×(C+D)', { A: [10, 50], B: [2, 20], C: [2, 15], D: [2, 15] }],
-    ['(A+B)×(C-D)', { A: [2, 20], B: [2, 20], C: [10, 50], D: [2, 20] }],
-    ['A×B-(C+D)', { A: [2, 9], B: [2, 9], C: [2, 50], D: [2, 50] }],
-    ['A-(B+C)×D', { A: [30, 99], B: [2, 20], C: [2, 20], D: [2, 9] }],
-    ['(A+B+C)÷D', { A: [2, 30], B: [2, 30], C: [2, 30], D: [2, 12] }],
-    ['(A-B)×C÷D', { A: [10, 60], B: [2, 20], C: [2, 12], D: [2, 12] }],
-    ['A÷B+(C-D)', { A: [12, 99], B: [2, 12], C: [10, 60], D: [2, 20] }],
-    ['A×(B+C)÷D', { A: [2, 9], B: [2, 20], C: [2, 20], D: [2, 12] }],
-    ['(A+B)×C÷D', { A: [2, 30], B: [2, 30], C: [2, 12], D: [2, 12] }],
-    ['A+(B-C)×D', { A: [10, 80], B: [10, 60], C: [2, 30], D: [2, 9] }]
-  ];
-  var T5_SPECS = [
-    ['A-{B+(C÷D)×E}', { A: [40, 100], B: [2, 30], C: [10, 60], D: [2, 12], E: [2, 9] }],
-    ['A×{B+(C-D)}', { A: [2, 9], B: [2, 30], C: [10, 50], D: [2, 20] }],
-    ['A-{B×(C+D)}', { A: [30, 99], B: [2, 9], C: [2, 30], D: [2, 30] }],
-    ['A+{B×(C-D)}', { A: [10, 60], B: [2, 9], C: [10, 50], D: [2, 30] }],
-    ['{(A+B)×C}-D', { A: [2, 30], B: [2, 30], C: [2, 9], D: [2, 99] }],
-    ['{(A-B)×C}+D', { A: [10, 50], B: [2, 20], C: [2, 9], D: [2, 99] }],
-    ['A×{(B+C)÷D}', { A: [2, 9], B: [6, 40], C: [2, 30], D: [2, 12] }],
-    ['{A+(B×C)}÷D', { A: [10, 60], B: [2, 9], C: [2, 9], D: [2, 12] }],
-    ['(A+B)×{C-D}', { A: [2, 20], B: [2, 20], C: [10, 50], D: [2, 30] }],
-    ['(A-B)+{C×D}', { A: [10, 60], B: [2, 30], C: [2, 9], D: [2, 9] }],
-    ['A÷{B-(C+D)}', { A: [12, 99], B: [20, 60], C: [2, 20], D: [2, 20] }],
-    ['{A+(B-C)}×D', { A: [10, 50], B: [10, 50], C: [2, 20], D: [2, 9] }],
-    ['A-{(B+C)÷D}', { A: [30, 99], B: [6, 40], C: [2, 30], D: [2, 12] }],
-    ['A×{B-(C÷D)}', { A: [2, 9], B: [10, 60], C: [10, 60], D: [2, 12] }],
-    ['{(A+B)÷C}×D', { A: [6, 60], B: [2, 40], C: [2, 12], D: [2, 9] }],
-    ['(A+B)÷{C-D}', { A: [10, 60], B: [2, 30], C: [10, 50], D: [2, 20] }]
-  ];
-  var MIX4_TEMPLATES = T4_SPECS.map(function (x) { return compileTemplate(x[0], x[1]); });
-  var MIX5_TEMPLATES = T5_SPECS.map(function (x) { return compileTemplate(x[0], x[1]); });
-
-  function finalizeMixed(node, ev) {
-    var display = printNode(node);
-    return {
-      compact: nodeToCompact(node),
-      display: display,
-      steps: [display].concat(ev.steps),
-      answer: ev.answer
-    };
-  }
-
-  // 1) 덧셈과 뺄셈의 혼합 계산 (3~4항, 왼쪽부터 계산)
-  function genMixed1Problem() {
-    for (var t = 0; t < 4000; t++) {
-      var n = Math.random() < 0.5 ? 3 : 4;
-      var ops = [];
-      for (var i = 0; i < n - 1; i++) ops.push(Math.random() < 0.5 ? '+' : '-');
-      if (ops.indexOf('+') < 0 || ops.indexOf('-') < 0) continue;
-      var items = [{ t: 'num', v: randInt(2, 99) }];
-      for (i = 1; i < n; i++) items.push({ t: 'num', v: randInt(2, 99) });
-      var node = { t: 'expr', items: items, ops: ops };
-      var ev = evalTree(node);
-      if (!ev.ok) continue;
-      if (ev.answer < 1 || ev.answer > 99) continue;
-      return finalizeMixed(node, ev);
-    }
-    return null;
-  }
-
-  // 2) 곱셈과 나눗셈의 혼합 계산 (3~4항, 왼쪽부터 계산, 나누어떨어지게 구성)
-  function genMixed2Problem() {
-    for (var t = 0; t < 4000; t++) {
-      var n = Math.random() < 0.5 ? 3 : 4;
-      var ops = [];
-      for (var i = 0; i < n - 1; i++) ops.push(Math.random() < 0.5 ? '×' : '÷');
-      if (ops.indexOf('×') < 0 || ops.indexOf('÷') < 0) continue;
-      var cur = randInt(2, 60);
-      var items = [{ t: 'num', v: cur }];
-      var ok = true;
-      for (i = 0; i < ops.length; i++) {
-        if (ops[i] === '×') {
-          var k = randInt(2, 9);
-          cur = cur * k; items.push({ t: 'num', v: k });
-        } else {
-          var divs = [];
-          for (var d = 2; d <= 12; d++) if (cur % d === 0 && cur / d >= 2) divs.push(d);
-          if (!divs.length) { ok = false; break; }
-          var dv = divs[randInt(0, divs.length - 1)];
-          cur = cur / dv; items.push({ t: 'num', v: dv });
-        }
-        if (cur < 1 || cur > 999) { ok = false; break; }
-      }
-      if (!ok) continue;
-      if (cur < 1 || cur > 99) continue;
-      var node = { t: 'expr', items: items, ops: ops };
-      var ev = evalTree(node);
-      if (!ev.ok || ev.answer < 1 || ev.answer > 99) continue;
-      return finalizeMixed(node, ev);
-    }
-    return null;
-  }
-
-  // 3) 덧셈, 뺄셈, 곱셈, 나눗셈의 혼합 계산 (3~4항, 사칙연산 우선순위)
-  function genChainVals(m) {
-    if (m === 1) { var one = randInt(2, 99); return { vals: [one], ops: [], val: one }; }
-    for (var t = 0; t < 80; t++) {
-      var ops = [];
-      for (var i = 0; i < m - 1; i++) ops.push(Math.random() < 0.5 ? '×' : '÷');
-      var cur = randInt(2, m === 2 ? 30 : 12);
-      var vals = [cur];
-      var ok = true;
-      for (i = 0; i < ops.length; i++) {
-        if (ops[i] === '×') {
-          var k = randInt(2, 9); cur *= k; vals.push(k);
-        } else {
-          var divs = [];
-          for (var d = 2; d <= 12; d++) if (cur % d === 0 && cur / d >= 2) divs.push(d);
-          if (!divs.length) { ok = false; break; }
-          var dv = divs[randInt(0, divs.length - 1)];
-          cur /= dv; vals.push(dv);
-        }
-        if (cur < 1 || cur > 99) { ok = false; break; }
-      }
-      if (ok) return { vals: vals, ops: ops, val: cur };
-    }
-    return null;
-  }
-  function genMixed3Problem() {
-    for (var t = 0; t < 6000; t++) {
-      var n = Math.random() < 0.5 ? 3 : 4;
-      var sizes;
-      if (n === 3) sizes = Math.random() < 0.5 ? [1, 2] : [2, 1];
-      else {
-        var comps = [[2, 2], [1, 3], [3, 1], [1, 2, 1], [2, 1, 1], [1, 1, 2]];
-        sizes = comps[randInt(0, comps.length - 1)];
-      }
-      var signs = ['+'];
-      for (var s = 1; s < sizes.length; s++) signs.push(Math.random() < 0.5 ? '+' : '-');
-      var items = [], ops = [], S = 0, ok = true;
-      for (var i = 0; i < sizes.length; i++) {
-        var chain = null;
-        for (var a = 0; a < 16; a++) {
-          var c = genChainVals(sizes[i]);
-          if (!c) continue;
-          if (i === 0) { chain = c; S = c.val; break; }
-          if (signs[i] === '+') { if (S + c.val <= 99) { chain = c; S += c.val; break; } }
-          else { if (S - c.val > 0) { chain = c; S -= c.val; break; } }
-        }
-        if (!chain) { ok = false; break; }
-        for (var j = 0; j < chain.vals.length; j++) items.push({ t: 'num', v: chain.vals[j] });
-        if (i > 0) ops.push(signs[i]);
-        for (j = 0; j < chain.ops.length; j++) ops.push(chain.ops[j]);
-      }
-      if (!ok) continue;
-      if (S < 1 || S > 99) continue;
-      var node = { t: 'expr', items: items, ops: ops };
-      var ev = evalTree(node);
-      if (!ev.ok || ev.answer !== S || ev.answer < 1 || ev.answer > 99) continue;
-      return finalizeMixed(node, ev);
-    }
-    return null;
-  }
-
-  // 4) ( )가 있는 혼합 계산 / 5) { }가 있는 혼합 계산 — 템플릿 채우기
-  function genFromTemplates(specs) {
-    for (var tries = 0; tries < 6000; tries++) {
-      var spec = specs[randInt(0, specs.length - 1)];
-      var vals = spec.letters.map(function (L) {
-        var r = spec.ranges[L];
-        return randInt(r[0], r[1]);
+  /* ---------------- 학년 모듈 등록 ----------------
+     mod = {
+       grade: '초4',
+       units: [ { key, label, semester?: '1학기', types: ['div', 'mul'] } ],
+       types: {
+         div: {
+           label: '7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A',
+           count: 20, cls: 'cols-div', kind: 'div',
+           code: 'd',                    // QR URL용 짧은 별칭 (?t=d). 생략하면 typeKey 사용
+           generate: function (typeKey) { return [problem, ...]; },
+           build: function (problem, index) { return 문제 DOM; },
+           buildAnswer: function (problem, cardEl) { 정답 카드에 내용 채우기; },
+           serialize: function (problem) { return 'q 파라미터 한 문제분 문자열'; },
+           parse: function (str) { return problem 또는 null; },
+           legend: optional function (legendEl) { ... }  // 정답 화면 범례(선택)
+         }
+       },
+       testApi: { ... }  // 선택: 검증 스크립트용 함수 노출
+     }
+  ------------------------------------------------------ */
+  function registerGrade(mod) {
+    if (!mod || !mod.grade || !mod.units || !mod.types) throw new Error('PT.registerGrade: 잘못된 학년 모듈');
+    var grade = mod.grade;
+    if (modules[grade]) throw new Error('PT.registerGrade: 중복 학년 ' + grade);
+    modules[grade] = mod;
+    gradeOrder.push(grade);
+    grades[grade] = mod.units.map(function (u) {
+      return { key: u.key, label: u.label, semester: u.semester || '1학기', types: u.types.slice() };
+    });
+    mod.units.forEach(function (u) {
+      u.types.forEach(function (tk) {
+        var t = mod.types[tk];
+        if (!t) throw new Error('PT.registerGrade: 유형 정의 없음 ' + tk);
+        if (types[tk]) throw new Error('PT.registerGrade: 중복 유형 ' + tk);
+        if (t.code && shortCodes[t.code]) throw new Error('PT.registerGrade: 중복 별칭 ' + t.code);
+        types[tk] = {
+          key: tk, grade: grade, unitKey: u.key, unitLabel: u.label,
+          label: t.label, count: t.count, cls: t.cls, kind: t.kind,
+          code: t.code || tk,
+          titleFull: grade + ' ' + (u.semester || '1학기') + ' ' + u.label,
+          legend: t.legend || null,
+          generate: t.generate, build: t.build, buildAnswer: t.buildAnswer,
+          serialize: t.serialize, parse: t.parse
+        };
+        if (t.code) shortCodes[t.code] = tk;
       });
-      var node = fillVars(spec.root, vals);
-      var ev = evalTree(node);
-      if (!ev.ok) continue;
-      if (ev.answer < 1 || ev.answer > 99) continue;
-      return finalizeMixed(node, ev);
-    }
+    });
+  }
+
+  /* QR URL의 ?t= 값(짧은 별칭 또는 전체 유형 키)을 typeKey로 바꾼다. */
+  function resolveTypeKey(raw) {
+    if (!raw) return null;
+    if (types[raw]) return raw;
+    if (shortCodes[raw]) return shortCodes[raw];
     return null;
   }
-  function genMixed4Problem() { return genFromTemplates(MIX4_TEMPLATES); }
-  function genMixed5Problem() { return genFromTemplates(MIX5_TEMPLATES); }
 
-  function generateMixedPage(typeKey) {
-    var gens = { mx1: genMixed1Problem, mx2: genMixed2Problem, mx3: genMixed3Problem, mx4: genMixed4Problem, mx5: genMixed5Problem };
-    var gen = gens[typeKey];
-    var out = [], used = {}, guard = 0;
-    while (out.length < TYPES[typeKey].count && guard < 400) {
-      guard++;
-      var p = gen();
-      if (!p) continue;
-      if (used[p.compact]) continue;
-      used[p.compact] = true;
-      out.push(p);
-    }
-    return out;
+  return {
+    registerGrade: registerGrade,
+    resolveTypeKey: resolveTypeKey,
+    grades: grades,
+    gradeOrder: gradeOrder,
+    types: types,
+    modules: modules,
+    shortCodes: shortCodes,
+    util: { el: el, randInt: randInt, fmtNum: fmtNum, digitCells: digitCells, gcd: gcd, lcm: lcm }
+  };
+})();
+</script>
+<script src="js/grade4.js"></script>
+<script src="js/grade5.js"></script>
+<script>
+/* ============================================================
+   PT 공통 엔진 — 학습지 조립 · 정답 모드 · 컨트롤 · 초기화
+   (학년별 생성기·렌더러는 js/gradeN.js 가 PT.registerGrade 로 등록)
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var TYPES = PT.types;
+  var UNITS = PT.grades;
+  var el = PT.util.el;
+  var fmtNum = PT.util.fmtNum;
+
+  var PAGE_CHOICES = [1, 2, 10, 30];
+  function buildDefaultNotice() {
+    var parts = PT.gradeOrder.map(function (g) {
+      var units = (UNITS[g] || []).map(function (u) { return u.label; }).join(' · ');
+      return g + ' 1학기 ' + units;
+    });
+    return '시제품 · ' + parts.join(' / ') + '을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.';
   }
+  var DEFAULT_NOTICE = buildDefaultNotice();
+  var UNSUPPORTED_NOTICE = '시제품에서는 ' + PT.gradeOrder.join('·') + ' 1학기만 지원합니다.';
 
-  /* ============================================================
-     분수 (초5 5. 분수의 덧셈과 뺄셈)
-     term: { w: 대분수 자연수(진분수면 0), n: 분자, d: 분모 }
-     ============================================================ */
-  function fracTermCompact(t) {
-    var b = function (x) { return x.toString(36); };
-    if (t.w > 0) return String(t.w) + b(t.n) + b(t.d);
-    return b(t.n) + b(t.d);
-  }
-  function parseFracTerm(chunk) {
-    if (chunk.length === 2) {
-      return { w: 0, n: parseInt(chunk.charAt(0), 36), d: parseInt(chunk.charAt(1), 36) };
-    }
-    if (chunk.length === 3) {
-      return { w: parseInt(chunk.charAt(0), 10), n: parseInt(chunk.charAt(1), 36), d: parseInt(chunk.charAt(2), 36) };
-    }
-    return null;
-  }
-  function makeFracProblem(op, a, b) {
-    var L = lcm(a.d, b.d);
-    var A = a.n * (L / a.d), B = b.n * (L / b.d);
-    var convA = { w: a.w, n: A, d: L };
-    var convB = { w: b.w, n: B, d: L };
-    var whole, num;
-    if (op === '+') { whole = a.w + b.w; num = A + B; }
-    else {
-      whole = a.w - b.w; num = A - B;
-      if (num < 0) { whole -= 1; num += L; }
-    }
-    while (num >= L) { whole += 1; num -= L; }
-    var g = gcd(num, L);
-    var nf = num / g, df = L / g;
-    if (nf === 0) df = 1;
-    var ans = { w: whole, n: nf, d: df };
-    var borrowA = null, borrowB = null;
-    if (op === '-' && A < B) {
-      borrowA = { w: a.w - 1, n: A + L, d: L };
-      borrowB = convB;
-    }
-    return {
-      op: op, a: a, b: b, L: L,
-      convA: convA, convB: convB,
-      borrowA: borrowA, borrowB: borrowB,
-      ans: ans,
-      compact: fracTermCompact(a) + (op === '+' ? 'p' : 'm') + fracTermCompact(b)
-    };
-  }
-  function parseFracProblemCompact(s) {
-    var idx = -1;
-    for (var i = 0; i < s.length; i++) {
-      var ch = s.charAt(i);
-      if (ch === 'p' || ch === 'm') { idx = i; break; }
-    }
-    if (idx <= 0 || idx >= s.length - 1) return null;
-    var a = parseFracTerm(s.slice(0, idx));
-    var b = parseFracTerm(s.slice(idx + 1));
-    if (!a || !b) return null;
-    if (!(a.d >= 2 && a.d <= 12 && b.d >= 2 && b.d <= 12)) return null;
-    if (!(a.n >= 1 && a.n < a.d && b.n >= 1 && b.n < b.d)) return null;
-    return makeFracProblem(s.charAt(idx) === 'p' ? '+' : '-', a, b);
-  }
-
-  function genFracPage(typeKey) {
-    var out = [], used = {}, guard = 0;
-    var need = TYPES[typeKey].count;
-    while (out.length < need && guard < 200000) {
-      guard++;
-      var d1 = randInt(2, 12), d2 = randInt(2, 12);
-      if (d1 === d2) continue;
-      var n1 = randInt(1, d1 - 1), n2 = randInt(1, d2 - 1);
-      var w1 = 0, w2 = 0, op = '+';
-      if (typeKey === 'fr1') {
-        if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue; // 기약진분수
-      } else if (typeKey === 'fr2') {
-        if (n1 * d2 + n2 * d1 < d1 * d2) continue; // 받아올림 필수
-        w1 = randInt(1, 5); w2 = randInt(1, 5);
-      } else if (typeKey === 'fr3') {
-        if (n1 * d2 <= n2 * d1) continue; // 앞 분수 > 뒤 분수
-        op = '-';
-      } else { // fr4
-        w1 = randInt(1, 5); w2 = randInt(1, 5);
-        if (w1 <= w2) continue; // 앞 대분수 > 뒤 대분수
-        if (n1 * d2 >= n2 * d1) continue; // 앞 진분수 < 뒤 진분수 (받아내림)
-        op = '-';
-      }
-      var prob = makeFracProblem(op, { w: w1, n: n1, d: d1 }, { w: w2, n: n2, d: d2 });
-      if (used[prob.compact]) continue;
-      used[prob.compact] = true;
-      out.push(prob);
-    }
-    return out;
-  }
-
-  /* ---------------- 문제 생성 (초4 기존) ---------------- */
-  // 7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A
-  function generateDivPage() {
-    var out = [];
-    var usedPair = {};
-    var usedDividend = {};
-    var guard = 0;
-    while (out.length < TYPES.div.count && guard < 500000) {
-      guard++;
-      var divisor = randInt(10, 99);
-      var quotient = randInt(1, 9);
-      var remainder = randInt(1, divisor - 1);
-      var dividend = divisor * quotient + remainder;
-      if (dividend < 100 || dividend > 999) continue;
-      if (quotient < 1 || quotient > 9) continue;
-      if (remainder < 1 || remainder >= divisor) continue;
-      var key = dividend + 'd' + divisor;
-      if (usedPair[key] || usedDividend[dividend]) continue;
-      usedPair[key] = true;
-      usedDividend[dividend] = true;
-      out.push({ a: dividend, b: divisor, q: quotient, p: divisor * quotient, r: remainder });
-    }
-    return out;
-  }
-
-  // 1) 세 자리 수 × 두 자리 수 A
-  function generateMulPage() {
-    var out = [];
-    var usedPair = {};
-    var usedFirst = {};
-    var guard = 0;
-    while (out.length < TYPES.mul.count && guard < 200000) {
-      guard++;
-      var a = randInt(100, 999);
-      var b = randInt(10, 99);
-      var key = a + 'x' + b;
-      if (usedPair[key] || usedFirst[a]) continue;
-      usedPair[key] = true;
-      usedFirst[a] = true;
-      out.push({ a: a, b: b, p1: a * (b % 10), p2: a * Math.floor(b / 10), total: a * b });
-    }
-    return out;
-  }
-
-  /* ---------------- 세로셈 DOM 조립 (초4 기존) ---------------- */
-  function makeBracketSvg() {
-    var ns = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'bracket');
-    svg.setAttribute('viewBox', '0 0 10 30');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', 'M 1 1 Q 10 15 1 29');
-    svg.appendChild(p);
-    return svg;
-  }
-
-  function buildDivVcalc(prob) {
-    var v = el('div', 'vdiv');
-    v.appendChild(el('div', 'spacer'));
-    var qrow = el('div', 'cells qrow');
-    for (var i = 0; i < 3; i++) {
-      var qc = el('span', 'cell');
-      if (i === 2) qc.appendChild(el('span', 'ans ans-red', prob.q));
-      qrow.appendChild(qc);
-    }
-    v.appendChild(qrow);
-
-    var lead = el('div', 'leaddiv');
-    lead.appendChild(el('span', 'dv', prob.b));
-    lead.appendChild(makeBracketSvg());
-    v.appendChild(lead);
-
-    var ds = String(prob.a);
-    var drow = el('div', 'drow');
-    for (var d = 0; d < 3; d++) drow.appendChild(el('span', 'dcell', ds[d]));
-    v.appendChild(drow);
-
-    v.appendChild(el('div', 'spacer'));
-    var prow = el('div', 'cells prow');
-    var pCells = digitCells(prob.p, 3);
-    for (var p = 0; p < 3; p++) {
-      var pc = el('span', 'cell');
-      if (pCells[p] !== '') pc.appendChild(el('span', 'ans ans-blue', pCells[p]));
-      prow.appendChild(pc);
-    }
-    v.appendChild(prow);
-
-    v.appendChild(el('div', 'spacer'));
-    var rrow = el('div', 'cells rrow');
-    var rCells = digitCells(prob.r, 3);
-    for (var r = 0; r < 3; r++) {
-      var rc = el('span', 'cell');
-      if (rCells[r] !== '') rc.appendChild(el('span', 'ans ans-blue', rCells[r]));
-      rrow.appendChild(rc);
-    }
-    v.appendChild(rrow);
-
-    return v;
-  }
-
-  function buildDivProblem(prob, index) {
-    var wrap = el('div', 'prob div-prob');
-    wrap.appendChild(el('span', 'pnum', index + 1));
-    wrap.appendChild(buildDivVcalc(prob));
-    return wrap;
-  }
-
-  function buildMulVcalc(prob) {
-    var v = el('div', 'vmul');
-
-    var aCells = digitCells(prob.a, 5);
-    var r1 = el('div', 'mrow r1');
-    for (var i = 0; i < 5; i++) {
-      r1.appendChild(el('span', 'mcell ' + (i < 2 ? 'blank' : 'given'), aCells[i]));
-    }
-    v.appendChild(r1);
-
-    var r2 = el('div', 'mrow r2 line');
-    r2.appendChild(el('span', 'mcell op', '×'));
-    r2.appendChild(el('span', 'mcell blank', ''));
-    var bCells = digitCells(prob.b, 5);
-    for (var j = 2; j < 5; j++) {
-      r2.appendChild(el('span', 'mcell ' + (j < 3 ? 'blank' : 'given'), bCells[j]));
-    }
-    v.appendChild(r2);
-
-    var r3 = el('div', 'mrow r3');
-    var p1Cells = (prob.p1 === 0) ? ['', '', '', '', '0'] : digitCells(prob.p1, 5);
-    for (var k = 0; k < 5; k++) {
-      var c3 = el('span', 'mcell cell-dash');
-      if (p1Cells[k] !== '') c3.appendChild(el('span', 'ans ans-blue', p1Cells[k]));
-      r3.appendChild(c3);
-    }
-    v.appendChild(r3);
-
-    var r4 = el('div', 'mrow r4 line');
-    var p2Cells = digitCells(prob.p2, 4);
-    for (var m = 0; m < 5; m++) {
-      var c4 = el('span', 'mcell cell-dash');
-      if (m < 4 && p2Cells[m] !== '') c4.appendChild(el('span', 'ans ans-blue', p2Cells[m]));
-      r4.appendChild(c4);
-    }
-    v.appendChild(r4);
-
-    var r5 = el('div', 'mrow r5');
-    var tCells = digitCells(prob.total, 5);
-    for (var n = 0; n < 5; n++) {
-      var c5 = el('span', 'mcell cell-dash');
-      if (tCells[n] !== '') c5.appendChild(el('span', 'ans ans-red', tCells[n]));
-      r5.appendChild(c5);
-    }
-    v.appendChild(r5);
-
-    return v;
-  }
-
-  function buildMulProblem(prob, index) {
-    var wrap = el('div', 'prob mul-prob');
-    wrap.appendChild(el('span', 'pnum', index + 1));
-    wrap.appendChild(buildMulVcalc(prob));
-    return wrap;
-  }
-
-  /* ---------------- 혼합계산 DOM ---------------- */
-  function buildMixedProblemLine(p) {
-    var line = el('div', 'mx-line');
-    line.appendChild(el('span', 'mx-expr', p.display));
-    line.appendChild(el('span', 'mx-eq', '='));
-    line.appendChild(el('span', 'ans ans-red mx-ans', p.answer));
-    return line;
-  }
-  function buildMixedStepsLine(p) {
-    var steps = el('div', 'mx-steps ans ans-blue');
-    steps.appendChild(document.createTextNode(p.steps.join(' → ')));
-    return steps;
-  }
-  function buildMixedProblem(prob, index) {
-    var wrap = el('div', 'prob mx-prob');
-    wrap.appendChild(el('span', 'pnum', index + 1));
-    wrap.appendChild(buildMixedProblemLine(prob));
-    wrap.appendChild(buildMixedStepsLine(prob));
-    return wrap;
-  }
-
-  /* ---------------- 분수 DOM ---------------- */
-  function buildFractionInner(term) {
-    var wrap = el('span', 'fterm');
-    if (term.w) wrap.appendChild(el('span', 'fwhole', term.w));
-    var fr = el('span', 'ffrac');
-    fr.appendChild(el('span', 'fnum', term.n));
-    fr.appendChild(el('span', 'fbar'));
-    fr.appendChild(el('span', 'fden', term.d));
-    wrap.appendChild(fr);
-    return wrap;
-  }
-  function buildFracAnswerNode(term) {
-    var node;
-    if (term.n === 0) {
-      node = el('span', 'fterm ans ans-red');
-      node.appendChild(el('span', 'fwhole', term.w));
-    } else {
-      node = buildFractionInner(term);
-      node.classList.add('ans', 'ans-red');
-    }
-    return node;
-  }
-  function buildFracProblemLine(prob) {
-    var line = el('div', 'fr-line');
-    line.appendChild(buildFractionInner(prob.a));
-    line.appendChild(el('span', 'fr-op', prob.op));
-    line.appendChild(buildFractionInner(prob.b));
-    line.appendChild(el('span', 'fr-eq', '='));
-    line.appendChild(buildFracAnswerNode(prob.ans));
-    return line;
-  }
-  function buildFracStepLine(prob) {
-    var line = el('div', 'fr-steps ans ans-blue');
-    line.appendChild(buildFractionInner(prob.a));
-    line.appendChild(el('span', 'fr-op', prob.op));
-    line.appendChild(buildFractionInner(prob.b));
-    line.appendChild(el('span', 'fr-eq', '='));
-    line.appendChild(buildFractionInner(prob.convA));
-    line.appendChild(el('span', 'fr-op', prob.op));
-    line.appendChild(buildFractionInner(prob.convB));
-    if (prob.borrowA) {
-      line.appendChild(el('span', 'fr-eq', '='));
-      line.appendChild(buildFractionInner(prob.borrowA));
-      line.appendChild(el('span', 'fr-op', prob.op));
-      line.appendChild(buildFractionInner(prob.borrowB));
-    }
-    return line;
-  }
-  function buildFracProblem(prob, index) {
-    var wrap = el('div', 'prob fr-prob');
-    wrap.appendChild(el('span', 'pnum', index + 1));
-    wrap.appendChild(buildFracProblemLine(prob));
-    wrap.appendChild(buildFracStepLine(prob));
-    return wrap;
-  }
+  var firstGrade = PT.gradeOrder[0];
+  var state = { grade: firstGrade, unitKey: UNITS[firstGrade][0].key, type: UNITS[firstGrade][0].types[0], pageCount: 1, showAnswers: false, sheets: [] };
 
   /* ---------------- 정답 URL & QR ---------------- */
   function baseUrl() {
     return window.location.href.split('?')[0].split('#')[0];
   }
+  /* QR에는 짧은 별칭 파라미터를 쓴다: ?t=d&q=...  (p/n은 1이 아니면 붙인다)
+     기존 긴 형식(?mode=answer&type=div&q=...&p=1&n=1)도 파서에서 그대로 지원한다. */
   function buildAnswerUrl(probs, typeKey, page, total) {
-    var kind = TYPES[typeKey].kind;
-    var q = probs.map(function (p) {
-      if (kind === 'div') return p.a + 'd' + p.b;
-      if (kind === 'mul') return p.a + 'x' + p.b;
-      return p.compact;
-    }).join(',');
-    return baseUrl() + '?mode=answer&type=' + typeKey + '&q=' + q + '&p=' + page + '&n=' + total;
+    var type = TYPES[typeKey];
+    var q = probs.map(function (p) { return type.serialize(p); }).join(',');
+    var url = baseUrl() + '?t=' + encodeURIComponent(type.code || typeKey) + '&q=' + q;
+    if (page > 1) url += '&p=' + page;
+    if (total > 1) url += '&n=' + total;
+    return url;
   }
 
   /* ---------------- 학습지 1장 ---------------- */
@@ -1672,11 +1037,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
 
     var grid = el('div', 'problems ' + type.cls);
     for (var i = 0; i < probs.length; i++) {
-      var prob = probs[i];
-      if (type.kind === 'div') grid.appendChild(buildDivProblem(prob, i));
-      else if (type.kind === 'mul') grid.appendChild(buildMulProblem(prob, i));
-      else if (type.kind === 'mixed') grid.appendChild(buildMixedProblem(prob, i));
-      else grid.appendChild(buildFracProblem(prob, i));
+      grid.appendChild(type.build(probs[i], i));
     }
     sheet.appendChild(grid);
 
@@ -1684,11 +1045,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
   }
 
   function generatePage(typeKey) {
-    var kind = TYPES[typeKey].kind;
-    if (kind === 'div') return generateDivPage();
-    if (kind === 'mul') return generateMulPage();
-    if (kind === 'mixed') return generateMixedPage(typeKey);
-    return genFracPage(typeKey);
+    return TYPES[typeKey].generate(typeKey);
   }
 
   function regenerate() {
@@ -1703,41 +1060,50 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
     var total = state.sheets.length;
     for (var i = 0; i < total; i++) wrap.appendChild(buildSheet(state.sheets[i], i, total));
     wrap.classList.toggle('show-answers', state.showAnswers);
+    fitWorksheets();
+  }
+
+  /* 화면 폭이 A4 시트(210mm)보다 좁으면 시트를 화면 폭에 맞게 축소한다(인쇄에는 영향 없음). */
+  function fitWorksheets() {
+    var wrap = document.getElementById('worksheets');
+    if (!wrap) return;
+    var sheetPx = 210 * 96 / 25.4; /* A4 가로 210mm = 793.7px */
+    var avail = document.documentElement.clientWidth - 28; /* 좌우 패딩 12px + 여유 2px씩 */
+    var s = Math.min(1, Math.max(0.2, avail / sheetPx));
+    wrap.style.setProperty('--sheet-scale', s.toFixed(4));
   }
 
   /* ---------------- 정답 모드 ---------------- */
   function parseAnswerItems(typeKey, raw) {
     var out = [];
     if (!raw) return out;
-    var kind = TYPES[typeKey].kind;
+    var type = TYPES[typeKey];
     raw.split(',').forEach(function (s) {
       s = s.trim();
       if (!s) return;
-      if (kind === 'div') {
-        var m = /^(\d{3})d(\d{2})$/.exec(s);
-        if (m) {
-          var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
-          if (b > 0) out.push({ a: a, b: b, q: Math.floor(a / b), p: b * Math.floor(a / b), r: a % b });
-        }
-      } else if (kind === 'mul') {
-        var mm = /^(\d{3})x(\d{2})$/.exec(s);
-        if (mm) {
-          var a2 = parseInt(mm[1], 10), b2 = parseInt(mm[2], 10);
-          out.push({ a: a2, b: b2, p1: a2 * (b2 % 10), p2: a2 * Math.floor(b2 / 10), total: a2 * b2 });
-        }
-      } else if (kind === 'mixed') {
-        var node = parseMixedCompact(s);
-        if (!node) return;
-        var ev = evalTree(node);
-        if (!ev.ok) return;
-        var disp = printNode(node);
-        out.push({ compact: s, display: disp, steps: [disp].concat(ev.steps), answer: ev.answer });
-      } else {
-        var fp = parseFracProblemCompact(s);
-        if (fp) out.push(fp);
-      }
+      var item = type.parse(s);
+      if (item) out.push(item);
     });
     return out;
+  }
+
+  /* 정답 화면 범례: 유형이 legend(legendEl)를 제공하면 그것을, 아니면 kind 기본값 */
+  function fillLegend(legend, type) {
+    if (typeof type.legend === 'function') { type.legend(legend); return; }
+    if (type.kind === 'div' || type.kind === 'mul') {
+      legend.appendChild(document.createTextNode('격자 안 '));
+      legend.appendChild(el('b', 'blue', '파란색 = 중간 풀이'));
+      legend.appendChild(document.createTextNode(' · '));
+      legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
+    } else if (type.kind === 'mixed') {
+      legend.appendChild(el('b', 'blue', '파란색 = 계산 순서별 단계 풀이'));
+      legend.appendChild(document.createTextNode(' · '));
+      legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
+    } else {
+      legend.appendChild(el('b', 'blue', '파란색 = 통분 풀이'));
+      legend.appendChild(document.createTextNode(' · '));
+      legend.appendChild(el('b', 'red', '빨간색 = 최종 기약분수 정답'));
+    }
   }
 
   function renderAnswerMode(params) {
@@ -1745,8 +1111,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
     document.getElementById('controls').style.display = 'none';
     document.getElementById('worksheets').style.display = 'none';
 
-    var rawType = params.get('type');
-    var typeKey = (rawType && TYPES[rawType]) ? rawType : 'div';
+    var rawType = params.get('type') || params.get('t');
+    var typeKey = PT.resolveTypeKey(rawType) || 'div';
     var type = TYPES[typeKey];
     var items = parseAnswerItems(typeKey, params.get('q') || '');
     var page = parseInt(params.get('p') || '1', 10);
@@ -1773,20 +1139,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
     metaRow.appendChild(back);
     head.appendChild(metaRow);
     var legend = el('div', 'answer-legend');
-    if (type.kind === 'div' || type.kind === 'mul') {
-      legend.appendChild(document.createTextNode('격자 안 '));
-      legend.appendChild(el('b', 'blue', '파란색 = 중간 풀이'));
-      legend.appendChild(document.createTextNode(' · '));
-      legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
-    } else if (type.kind === 'mixed') {
-      legend.appendChild(el('b', 'blue', '파란색 = 계산 순서별 단계 풀이'));
-      legend.appendChild(document.createTextNode(' · '));
-      legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
-    } else {
-      legend.appendChild(el('b', 'blue', '파란색 = 통분 풀이'));
-      legend.appendChild(document.createTextNode(' · '));
-      legend.appendChild(el('b', 'red', '빨간색 = 최종 기약분수 정답'));
-    }
+    fillLegend(legend, type);
     head.appendChild(legend);
 
     if (!items.length) {
@@ -1809,21 +1162,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
       var p = items[i];
       var card = el('div', 'answer-card');
       card.appendChild(el('span', 'pnum', i + 1));
-      if (type.kind === 'div') {
-        card.appendChild(buildDivVcalc(p));
-        card.appendChild(el('div', 'answer-eq', p.a + ' ÷ ' + p.b + ' = ' + p.q + ' … ' + p.r));
-      } else if (type.kind === 'mul') {
-        card.appendChild(buildMulVcalc(p));
-        card.appendChild(el('div', 'answer-eq', p.a + ' × ' + p.b + ' = ' + fmtNum(p.total)));
-      } else if (type.kind === 'mixed') {
-        card.classList.add('mx-card');
-        card.appendChild(buildMixedProblemLine(p));
-        card.appendChild(buildMixedStepsLine(p));
-      } else {
-        card.classList.add('fr-card');
-        card.appendChild(buildFracProblemLine(p));
-        card.appendChild(buildFracStepLine(p));
-      }
+      type.buildAnswer(p, card);
       grid.appendChild(card);
     }
     view.appendChild(grid);
@@ -1860,7 +1199,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
   function updateGradePills() {
     document.querySelectorAll('#gradeGroup .pill').forEach(function (btn) {
       var g = btn.dataset.grade;
-      if (g === '초4' || g === '초5') {
+      if (UNITS[g]) {
         var on = state.grade === g;
         btn.classList.toggle('active', on);
         btn.classList.remove('off');
@@ -1908,7 +1247,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
     document.querySelectorAll('#gradeGroup .pill').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var g = btn.dataset.grade;
-        if (g !== '초4' && g !== '초5') { showNotice(UNSUPPORTED_NOTICE, true); return; }
+        if (!UNITS[g]) { showNotice(UNSUPPORTED_NOTICE, true); return; }
         if (state.grade === g) { showNotice(DEFAULT_NOTICE, false); return; }
         state.grade = g;
         state.unitKey = UNITS[g][0].key;
@@ -1969,7 +1308,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
 
   function init() {
     var params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'answer') {
+    if (params.get('mode') === 'answer' || params.has('q') || params.has('t') || params.get('a') === '1') {
       renderAnswerMode(params);
       window.__APP_READY__ = true;
       return;
@@ -1980,6 +1319,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
     updateTypeOptions();
     bindControls();
     regenerate();
+    fitWorksheets();
+    window.addEventListener('resize', fitWorksheets);
+    window.addEventListener('orientationchange', fitWorksheets);
     window.__APP_READY__ = true;
   }
 
@@ -1987,29 +1329,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = QR;
   else init();
 
   /* 테스트용 훅 (검증 스크립트에서 사용) */
+  var testApi = {};
+  PT.gradeOrder.forEach(function (g) {
+    var api = PT.modules[g].testApi || {};
+    Object.keys(api).forEach(function (k) { testApi[k] = api[k]; });
+  });
   window.__LPT__ = {
     TYPES: TYPES,
     UNITS: UNITS,
     state: state,
-    generateDivPage: generateDivPage,
-    generateMulPage: generateMulPage,
-    generateMixedPage: generateMixedPage,
-    genMixed3Problem: genMixed3Problem,
-    genChainVals: genChainVals,
-    genFracPage: genFracPage,
     generatePage: generatePage,
-    digitCells: digitCells,
+    digitCells: PT.util.digitCells,
     buildAnswerUrl: buildAnswerUrl,
     parseAnswerItems: parseAnswerItems,
-    parseMixedCompact: parseMixedCompact,
-    parseFracProblemCompact: parseFracProblemCompact,
-    makeFracProblem: makeFracProblem,
-    evalTree: evalTree,
-    printNode: printNode,
-    nodeToCompact: nodeToCompact,
-    regenerate: regenerate
+    regenerate: regenerate,
+    buildSheet: buildSheet,
+    PT: PT
   };
+  Object.keys(testApi).forEach(function (k) {
+    if (!(k in window.__LPT__)) window.__LPT__[k] = testApi[k];
+  });
 })();
 </script>
 </body>
 </html>
+

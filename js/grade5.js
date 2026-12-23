@@ -1,0 +1,675 @@
+/* ============================================================
+   연산PT · 초5 1학기 — 1. 자연수의 혼합계산 / 5. 분수의 덧셈과 뺄셈
+   유형: mx1~mx5 (혼합 계산 5유형), fr1~fr4 (분수 덧셈·뺄셈 4유형)
+   index.html의 공통 코어(PT)에 PT.registerGrade(...)로 등록한다.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var U = PT.util;
+  var el = U.el, randInt = U.randInt, gcd = U.gcd, lcm = U.lcm;
+  var TYPES = PT.types; /* 등록 후 공통 엔진이 채운 유형 정의 (count 등) */
+
+  /* ============================================================
+     혼합계산 수식 엔진 (파싱/출력/계산 순서별 단계 풀이)
+     ============================================================ */
+  var CMP_TO_OP = { p: '+', m: '-', x: '×', d: '÷' };
+  var OP_TO_CMP = { '+': 'p', '-': 'm', '×': 'x', '÷': 'd' };
+
+  function cloneNode(n) {
+    if (n.t === 'num') return { t: 'num', v: n.v };
+    if (n.t === 'grp') return { t: 'grp', p: n.p, e: cloneNode(n.e) };
+    return { t: 'expr', items: n.items.map(cloneNode), ops: n.ops.slice() };
+  }
+  function printNode(n) {
+    if (n.t === 'num') return String(n.v);
+    if (n.t === 'grp') return n.p + ' ' + printNode(n.e) + ' ' + (n.p === '(' ? ')' : '}');
+    var out = printNode(n.items[0]);
+    for (var i = 0; i < n.ops.length; i++) out += ' ' + n.ops[i] + ' ' + printNode(n.items[i + 1]);
+    return out;
+  }
+  function computeOp(op, a, b) {
+    if (op === '+') return { ok: true, v: a + b };
+    if (op === '-') return { ok: true, v: a - b };
+    if (op === '×') return { ok: true, v: a * b };
+    if (op === '÷') {
+      if (b < 2) return { ok: false };           // ÷ 0, ÷ 1 금지
+      if (a % b !== 0) return { ok: false };     // 나누어떨어져야 함
+      var qv = a / b;
+      if (qv < 2) return { ok: false };          // 몫이 1이 되는 지나치게 단순한 나눗셈도 피함
+      return { ok: true, v: qv };
+    }
+    return { ok: false };
+  }
+  // 계산 순서대로 한 번만 줄인다: 괄호 안쪽 먼저, 같은 층에서는 ×÷(왼쪽부터) → +-
+  function reduceTree(root) {
+    if (root.t === 'grp') {
+      var r = reduceTree(root.e);
+      if (!r.changed) return { node: root, changed: false };
+      if (r.bad) return { node: root, changed: true, bad: true };
+      if (r.node.t === 'num') return { node: r.node, changed: true }; // 괄호 안이 한 수가 되면 괄호 제거
+      return { node: { t: 'grp', p: root.p, e: r.node }, changed: true };
+    }
+    if (root.t === 'expr') {
+      for (var i = 0; i < root.items.length; i++) {
+        if (root.items[i].t === 'grp') {
+          var rr = reduceTree(root.items[i]);
+          if (rr.changed) {
+            if (rr.bad) return { node: root, changed: true, bad: true };
+            var its = root.items.slice();
+            its[i] = rr.node;
+            return { node: { t: 'expr', items: its, ops: root.ops.slice() }, changed: true };
+          }
+        }
+      }
+      if (root.ops.length === 0) return { node: root, changed: false };
+      var idx = -1;
+      for (var k = 0; k < root.ops.length; k++) {
+        if (root.ops[k] === '×' || root.ops[k] === '÷') { idx = k; break; }
+      }
+      if (idx < 0) idx = 0;
+      var l = root.items[idx], rgt = root.items[idx + 1];
+      if (l.t !== 'num' || rgt.t !== 'num') return { node: root, changed: false };
+      var res = computeOp(root.ops[idx], l.v, rgt.v);
+      if (!res.ok || res.v <= 0 || res.v > 999) return { node: root, changed: true, bad: true };
+      var items = root.items.slice(0, idx).concat([{ t: 'num', v: res.v }], root.items.slice(idx + 2));
+      var ops = root.ops.slice(0, idx).concat(root.ops.slice(idx + 1));
+      if (items.length === 1) return { node: items[0], changed: true };
+      return { node: { t: 'expr', items: items, ops: ops }, changed: true };
+    }
+    return { node: root, changed: false };
+  }
+  // 유효성(모든 중간값 > 0, 나눗셈 정수·제수>=2)까지 확인하며 단계 풀이 생성
+  function evalTree(root) {
+    var steps = [], cur = cloneNode(root), finalVal = null;
+    for (var guard = 0; guard < 60; guard++) {
+      var r = reduceTree(cur);
+      if (!r.changed) break;
+      if (r.bad) return { ok: false, steps: steps };
+      cur = r.node;
+      if (cur.t === 'num') { finalVal = cur.v; break; }
+      steps.push(printNode(cur));
+    }
+    if (finalVal === null) return { ok: false, steps: steps };
+    return { ok: true, steps: steps, answer: finalVal };
+  }
+  function nodeToCompact(n) {
+    if (n.t === 'num') return String(n.v);
+    if (n.t === 'grp') return (n.p === '(' ? 'a' : 'c') + nodeToCompact(n.e) + (n.p === '(' ? 'b' : 'e');
+    var s = nodeToCompact(n.items[0]);
+    for (var i = 0; i < n.ops.length; i++) s += OP_TO_CMP[n.ops[i]] + nodeToCompact(n.items[i + 1]);
+    return s;
+  }
+  function tokenizeMixedCompact(s) {
+    var toks = [], i = 0;
+    while (i < s.length) {
+      var ch = s.charAt(i);
+      if (ch >= '0' && ch <= '9') {
+        var j = i + 1;
+        while (j < s.length && s.charAt(j) >= '0' && s.charAt(j) <= '9') j++;
+        toks.push({ k: 'num', v: parseInt(s.slice(i, j), 10) });
+        i = j;
+      } else if (CMP_TO_OP[ch]) { toks.push({ k: 'op', v: CMP_TO_OP[ch] }); i++; }
+      else if (ch === 'a') { toks.push({ k: '(' }); i++; }
+      else if (ch === 'b') { toks.push({ k: ')' }); i++; }
+      else if (ch === 'c') { toks.push({ k: '{' }); i++; }
+      else if (ch === 'e') { toks.push({ k: '}' }); i++; }
+      else return null;
+    }
+    return toks;
+  }
+  function parseTokensToNode(toks) {
+    var pos = 0;
+    function parseExpr() {
+      var items = [parseTerm()], ops = [];
+      while (pos < toks.length && toks[pos].k === 'op') {
+        ops.push(toks[pos].v); pos++;
+        items.push(parseTerm());
+      }
+      return { t: 'expr', items: items, ops: ops };
+    }
+    function parseTerm() {
+      var tk = toks[pos];
+      if (!tk) throw new Error('eof');
+      if (tk.k === '(' || tk.k === '{') {
+        var p = tk.k; pos++;
+        var e = parseExpr();
+        var close = toks[pos] && toks[pos].k === (p === '(' ? ')' : '}');
+        if (!close) throw new Error('paren');
+        pos++;
+        return { t: 'grp', p: p, e: e };
+      }
+      if (tk.k === 'num') { pos++; return { t: 'num', v: tk.v }; }
+      throw new Error('token');
+    }
+    var root = parseExpr();
+    if (pos !== toks.length) throw new Error('trailing');
+    return root;
+  }
+  function parseMixedCompact(s) {
+    try {
+      var toks = tokenizeMixedCompact(s);
+      if (!toks || !toks.length) return null;
+      return parseTokensToNode(toks);
+    } catch (e) { return null; }
+  }
+
+  /* ---------------- 템플릿 (초5 혼합계산 4·5유형) ---------------- */
+  // 템플릿 문자: A~E(수 자리), + - × ÷, ( ) { }
+  function compileTemplate(tpl, ranges) {
+    tpl = tpl.replace(/\s+/g, '');
+    var letters = [], i = 0;
+    function parseExpr() {
+      var items = [parseTerm()], ops = [];
+      while (i < tpl.length && '+-×÷'.indexOf(tpl.charAt(i)) >= 0) {
+        ops.push(tpl.charAt(i)); i++;
+        items.push(parseTerm());
+      }
+      return { t: 'expr', items: items, ops: ops };
+    }
+    function parseTerm() {
+      var c = tpl.charAt(i);
+      if (c === '(' || c === '{') {
+        var p = c; i++;
+        var e = parseExpr();
+        var close = p === '(' ? ')' : '}';
+        if (tpl.charAt(i) !== close) throw new Error('template paren: ' + tpl);
+        i++;
+        return { t: 'grp', p: p, e: e };
+      }
+      if (c >= 'A' && c <= 'Z') {
+        var idx = letters.indexOf(c);
+        if (idx < 0) { idx = letters.length; letters.push(c); }
+        i++;
+        return { t: 'var', i: idx };
+      }
+      throw new Error('template token: ' + c + ' / ' + tpl);
+    }
+    var root = parseExpr();
+    if (i !== tpl.length) throw new Error('template trailing: ' + tpl);
+    return { root: root, letters: letters, ranges: ranges };
+  }
+  function fillVars(node, vals) {
+    if (node.t === 'var') return { t: 'num', v: vals[node.i] };
+    if (node.t === 'grp') return { t: 'grp', p: node.p, e: fillVars(node.e, vals) };
+    return { t: 'expr', items: node.items.map(function (x) { return fillVars(x, vals); }), ops: node.ops.slice() };
+  }
+  var T4_SPECS = [
+    ['(A+B)×C', { A: [2, 40], B: [2, 40], C: [2, 9] }],
+    ['(A-B)×C', { A: [10, 60], B: [2, 20], C: [2, 9] }],
+    ['(A+B)÷C', { A: [6, 60], B: [2, 40], C: [2, 12] }],
+    ['(A-B)÷C', { A: [10, 80], B: [2, 30], C: [2, 12] }],
+    ['A×(B+C)', { A: [2, 9], B: [2, 40], C: [2, 40] }],
+    ['A×(B-C)', { A: [2, 9], B: [10, 60], C: [2, 30] }],
+    ['A÷(B-C)', { A: [12, 99], B: [6, 40], C: [2, 30] }],
+    ['A-(B+C)', { A: [30, 99], B: [2, 40], C: [2, 40] }],
+    ['A-(B×C)', { A: [20, 99], B: [2, 9], C: [2, 9] }],
+    ['A÷(B×C)', { A: [12, 99], B: [2, 6], C: [2, 6] }],
+    ['(A+B)×C-D', { A: [2, 30], B: [2, 30], C: [2, 9], D: [2, 99] }],
+    ['(A-B)×C+D', { A: [10, 50], B: [2, 20], C: [2, 9], D: [2, 99] }],
+    ['D+(A+B)÷C', { A: [6, 60], B: [2, 40], C: [2, 12], D: [2, 99] }],
+    ['(A-B)×(C+D)', { A: [10, 50], B: [2, 20], C: [2, 15], D: [2, 15] }],
+    ['(A+B)×(C-D)', { A: [2, 20], B: [2, 20], C: [10, 50], D: [2, 20] }],
+    ['A×B-(C+D)', { A: [2, 9], B: [2, 9], C: [2, 50], D: [2, 50] }],
+    ['A-(B+C)×D', { A: [30, 99], B: [2, 20], C: [2, 20], D: [2, 9] }],
+    ['(A+B+C)÷D', { A: [2, 30], B: [2, 30], C: [2, 30], D: [2, 12] }],
+    ['(A-B)×C÷D', { A: [10, 60], B: [2, 20], C: [2, 12], D: [2, 12] }],
+    ['A÷B+(C-D)', { A: [12, 99], B: [2, 12], C: [10, 60], D: [2, 20] }],
+    ['A×(B+C)÷D', { A: [2, 9], B: [2, 20], C: [2, 20], D: [2, 12] }],
+    ['(A+B)×C÷D', { A: [2, 30], B: [2, 30], C: [2, 12], D: [2, 12] }],
+    ['A+(B-C)×D', { A: [10, 80], B: [10, 60], C: [2, 30], D: [2, 9] }]
+  ];
+  var T5_SPECS = [
+    ['A-{B+(C÷D)×E}', { A: [40, 100], B: [2, 30], C: [10, 60], D: [2, 12], E: [2, 9] }],
+    ['A×{B+(C-D)}', { A: [2, 9], B: [2, 30], C: [10, 50], D: [2, 20] }],
+    ['A-{B×(C+D)}', { A: [30, 99], B: [2, 9], C: [2, 30], D: [2, 30] }],
+    ['A+{B×(C-D)}', { A: [10, 60], B: [2, 9], C: [10, 50], D: [2, 30] }],
+    ['{(A+B)×C}-D', { A: [2, 30], B: [2, 30], C: [2, 9], D: [2, 99] }],
+    ['{(A-B)×C}+D', { A: [10, 50], B: [2, 20], C: [2, 9], D: [2, 99] }],
+    ['A×{(B+C)÷D}', { A: [2, 9], B: [6, 40], C: [2, 30], D: [2, 12] }],
+    ['{A+(B×C)}÷D', { A: [10, 60], B: [2, 9], C: [2, 9], D: [2, 12] }],
+    ['(A+B)×{C-D}', { A: [2, 20], B: [2, 20], C: [10, 50], D: [2, 30] }],
+    ['(A-B)+{C×D}', { A: [10, 60], B: [2, 30], C: [2, 9], D: [2, 9] }],
+    ['A÷{B-(C+D)}', { A: [12, 99], B: [20, 60], C: [2, 20], D: [2, 20] }],
+    ['{A+(B-C)}×D', { A: [10, 50], B: [10, 50], C: [2, 20], D: [2, 9] }],
+    ['A-{(B+C)÷D}', { A: [30, 99], B: [6, 40], C: [2, 30], D: [2, 12] }],
+    ['A×{B-(C÷D)}', { A: [2, 9], B: [10, 60], C: [10, 60], D: [2, 12] }],
+    ['{(A+B)÷C}×D', { A: [6, 60], B: [2, 40], C: [2, 12], D: [2, 9] }],
+    ['(A+B)÷{C-D}', { A: [10, 60], B: [2, 30], C: [10, 50], D: [2, 20] }]
+  ];
+  var MIX4_TEMPLATES = T4_SPECS.map(function (x) { return compileTemplate(x[0], x[1]); });
+  var MIX5_TEMPLATES = T5_SPECS.map(function (x) { return compileTemplate(x[0], x[1]); });
+
+  function finalizeMixed(node, ev) {
+    var display = printNode(node);
+    return {
+      compact: nodeToCompact(node),
+      display: display,
+      steps: [display].concat(ev.steps),
+      answer: ev.answer
+    };
+  }
+
+  // 1) 덧셈과 뺄셈의 혼합 계산 (3~4항, 왼쪽부터 계산)
+  function genMixed1Problem() {
+    for (var t = 0; t < 4000; t++) {
+      var n = Math.random() < 0.5 ? 3 : 4;
+      var ops = [];
+      for (var i = 0; i < n - 1; i++) ops.push(Math.random() < 0.5 ? '+' : '-');
+      if (ops.indexOf('+') < 0 || ops.indexOf('-') < 0) continue;
+      var items = [{ t: 'num', v: randInt(2, 99) }];
+      for (i = 1; i < n; i++) items.push({ t: 'num', v: randInt(2, 99) });
+      var node = { t: 'expr', items: items, ops: ops };
+      var ev = evalTree(node);
+      if (!ev.ok) continue;
+      if (ev.answer < 1 || ev.answer > 99) continue;
+      return finalizeMixed(node, ev);
+    }
+    return null;
+  }
+
+  // 2) 곱셈과 나눗셈의 혼합 계산 (3~4항, 왼쪽부터 계산, 나누어떨어지게 구성)
+  function genMixed2Problem() {
+    for (var t = 0; t < 4000; t++) {
+      var n = Math.random() < 0.5 ? 3 : 4;
+      var ops = [];
+      for (var i = 0; i < n - 1; i++) ops.push(Math.random() < 0.5 ? '×' : '÷');
+      if (ops.indexOf('×') < 0 || ops.indexOf('÷') < 0) continue;
+      var cur = randInt(2, 60);
+      var items = [{ t: 'num', v: cur }];
+      var ok = true;
+      for (i = 0; i < ops.length; i++) {
+        if (ops[i] === '×') {
+          var k = randInt(2, 9);
+          cur = cur * k; items.push({ t: 'num', v: k });
+        } else {
+          var divs = [];
+          for (var d = 2; d <= 12; d++) if (cur % d === 0 && cur / d >= 2) divs.push(d);
+          if (!divs.length) { ok = false; break; }
+          var dv = divs[randInt(0, divs.length - 1)];
+          cur = cur / dv; items.push({ t: 'num', v: dv });
+        }
+        if (cur < 1 || cur > 999) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (cur < 1 || cur > 99) continue;
+      var node = { t: 'expr', items: items, ops: ops };
+      var ev = evalTree(node);
+      if (!ev.ok || ev.answer < 1 || ev.answer > 99) continue;
+      return finalizeMixed(node, ev);
+    }
+    return null;
+  }
+
+  // 3) 덧셈, 뺄셈, 곱셈, 나눗셈의 혼합 계산 (3~4항, 사칙연산 우선순위)
+  function genChainVals(m) {
+    if (m === 1) { var one = randInt(2, 99); return { vals: [one], ops: [], val: one }; }
+    for (var t = 0; t < 80; t++) {
+      var ops = [];
+      for (var i = 0; i < m - 1; i++) ops.push(Math.random() < 0.5 ? '×' : '÷');
+      var cur = randInt(2, m === 2 ? 30 : 12);
+      var vals = [cur];
+      var ok = true;
+      for (i = 0; i < ops.length; i++) {
+        if (ops[i] === '×') {
+          var k = randInt(2, 9); cur *= k; vals.push(k);
+        } else {
+          var divs = [];
+          for (var d = 2; d <= 12; d++) if (cur % d === 0 && cur / d >= 2) divs.push(d);
+          if (!divs.length) { ok = false; break; }
+          var dv = divs[randInt(0, divs.length - 1)];
+          cur /= dv; vals.push(dv);
+        }
+        if (cur < 1 || cur > 99) { ok = false; break; }
+      }
+      if (ok) return { vals: vals, ops: ops, val: cur };
+    }
+    return null;
+  }
+  function genMixed3Problem() {
+    for (var t = 0; t < 6000; t++) {
+      var n = Math.random() < 0.5 ? 3 : 4;
+      var sizes;
+      if (n === 3) sizes = Math.random() < 0.5 ? [1, 2] : [2, 1];
+      else {
+        var comps = [[2, 2], [1, 3], [3, 1], [1, 2, 1], [2, 1, 1], [1, 1, 2]];
+        sizes = comps[randInt(0, comps.length - 1)];
+      }
+      var signs = ['+'];
+      for (var s = 1; s < sizes.length; s++) signs.push(Math.random() < 0.5 ? '+' : '-');
+      var items = [], ops = [], S = 0, ok = true;
+      for (var i = 0; i < sizes.length; i++) {
+        var chain = null;
+        for (var a = 0; a < 16; a++) {
+          var c = genChainVals(sizes[i]);
+          if (!c) continue;
+          if (i === 0) { chain = c; S = c.val; break; }
+          if (signs[i] === '+') { if (S + c.val <= 99) { chain = c; S += c.val; break; } }
+          else { if (S - c.val > 0) { chain = c; S -= c.val; break; } }
+        }
+        if (!chain) { ok = false; break; }
+        for (var j = 0; j < chain.vals.length; j++) items.push({ t: 'num', v: chain.vals[j] });
+        if (i > 0) ops.push(signs[i]);
+        for (j = 0; j < chain.ops.length; j++) ops.push(chain.ops[j]);
+      }
+      if (!ok) continue;
+      if (S < 1 || S > 99) continue;
+      var node = { t: 'expr', items: items, ops: ops };
+      var ev = evalTree(node);
+      if (!ev.ok || ev.answer !== S || ev.answer < 1 || ev.answer > 99) continue;
+      return finalizeMixed(node, ev);
+    }
+    return null;
+  }
+
+  // 4) ( )가 있는 혼합 계산 / 5) { }가 있는 혼합 계산 — 템플릿 채우기
+  function genFromTemplates(specs) {
+    for (var tries = 0; tries < 6000; tries++) {
+      var spec = specs[randInt(0, specs.length - 1)];
+      var vals = spec.letters.map(function (L) {
+        var r = spec.ranges[L];
+        return randInt(r[0], r[1]);
+      });
+      var node = fillVars(spec.root, vals);
+      var ev = evalTree(node);
+      if (!ev.ok) continue;
+      if (ev.answer < 1 || ev.answer > 99) continue;
+      return finalizeMixed(node, ev);
+    }
+    return null;
+  }
+  function genMixed4Problem() { return genFromTemplates(MIX4_TEMPLATES); }
+  function genMixed5Problem() { return genFromTemplates(MIX5_TEMPLATES); }
+
+  function generateMixedPage(typeKey) {
+    var gens = { mx1: genMixed1Problem, mx2: genMixed2Problem, mx3: genMixed3Problem, mx4: genMixed4Problem, mx5: genMixed5Problem };
+    var gen = gens[typeKey];
+    var out = [], used = {}, guard = 0;
+    while (out.length < TYPES[typeKey].count && guard < 400) {
+      guard++;
+      var p = gen();
+      if (!p) continue;
+      if (used[p.compact]) continue;
+      used[p.compact] = true;
+      out.push(p);
+    }
+    return out;
+  }
+
+  /* ============================================================
+     분수 (초5 5. 분수의 덧셈과 뺄셈)
+     term: { w: 대분수 자연수(진분수면 0), n: 분자, d: 분모 }
+     ============================================================ */
+  function fracTermCompact(t) {
+    var b = function (x) { return x.toString(36); };
+    if (t.w > 0) return String(t.w) + b(t.n) + b(t.d);
+    return b(t.n) + b(t.d);
+  }
+  function parseFracTerm(chunk) {
+    if (chunk.length === 2) {
+      return { w: 0, n: parseInt(chunk.charAt(0), 36), d: parseInt(chunk.charAt(1), 36) };
+    }
+    if (chunk.length === 3) {
+      return { w: parseInt(chunk.charAt(0), 10), n: parseInt(chunk.charAt(1), 36), d: parseInt(chunk.charAt(2), 36) };
+    }
+    return null;
+  }
+  function makeFracProblem(op, a, b) {
+    var L = lcm(a.d, b.d);
+    var A = a.n * (L / a.d), B = b.n * (L / b.d);
+    var convA = { w: a.w, n: A, d: L };
+    var convB = { w: b.w, n: B, d: L };
+    var whole, num;
+    if (op === '+') { whole = a.w + b.w; num = A + B; }
+    else {
+      whole = a.w - b.w; num = A - B;
+      if (num < 0) { whole -= 1; num += L; }
+    }
+    while (num >= L) { whole += 1; num -= L; }
+    var g = gcd(num, L);
+    var nf = num / g, df = L / g;
+    if (nf === 0) df = 1;
+    var ans = { w: whole, n: nf, d: df };
+    var borrowA = null, borrowB = null;
+    if (op === '-' && A < B) {
+      borrowA = { w: a.w - 1, n: A + L, d: L };
+      borrowB = convB;
+    }
+    return {
+      op: op, a: a, b: b, L: L,
+      convA: convA, convB: convB,
+      borrowA: borrowA, borrowB: borrowB,
+      ans: ans,
+      compact: fracTermCompact(a) + (op === '+' ? 'p' : 'm') + fracTermCompact(b)
+    };
+  }
+  function parseFracProblemCompact(s) {
+    var idx = -1;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === 'p' || ch === 'm') { idx = i; break; }
+    }
+    if (idx <= 0 || idx >= s.length - 1) return null;
+    var a = parseFracTerm(s.slice(0, idx));
+    var b = parseFracTerm(s.slice(idx + 1));
+    if (!a || !b) return null;
+    if (!(a.d >= 2 && a.d <= 12 && b.d >= 2 && b.d <= 12)) return null;
+    if (!(a.n >= 1 && a.n < a.d && b.n >= 1 && b.n < b.d)) return null;
+    return makeFracProblem(s.charAt(idx) === 'p' ? '+' : '-', a, b);
+  }
+
+  function genFracPage(typeKey) {
+    var out = [], used = {}, guard = 0;
+    var need = TYPES[typeKey].count;
+    while (out.length < need && guard < 200000) {
+      guard++;
+      var d1 = randInt(2, 12), d2 = randInt(2, 12);
+      if (d1 === d2) continue;
+      var n1 = randInt(1, d1 - 1), n2 = randInt(1, d2 - 1);
+      var w1 = 0, w2 = 0, op = '+';
+      if (typeKey === 'fr1') {
+        if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue; // 기약진분수
+      } else if (typeKey === 'fr2') {
+        if (n1 * d2 + n2 * d1 < d1 * d2) continue; // 받아올림 필수
+        w1 = randInt(1, 5); w2 = randInt(1, 5);
+      } else if (typeKey === 'fr3') {
+        if (n1 * d2 <= n2 * d1) continue; // 앞 분수 > 뒤 분수
+        op = '-';
+      } else { // fr4
+        w1 = randInt(1, 5); w2 = randInt(1, 5);
+        if (w1 <= w2) continue; // 앞 대분수 > 뒤 대분수
+        if (n1 * d2 >= n2 * d1) continue; // 앞 진분수 < 뒤 진분수 (받아내림)
+        op = '-';
+      }
+      var prob = makeFracProblem(op, { w: w1, n: n1, d: d1 }, { w: w2, n: n2, d: d2 });
+      if (used[prob.compact]) continue;
+      used[prob.compact] = true;
+      out.push(prob);
+    }
+    return out;
+  }
+
+
+  /* ---------------- 혼합계산 DOM ---------------- */
+  function buildMixedProblemLine(p) {
+    var line = el('div', 'mx-line');
+    line.appendChild(el('span', 'mx-expr', p.display));
+    line.appendChild(el('span', 'mx-eq', '='));
+    line.appendChild(el('span', 'ans ans-red mx-ans', p.answer));
+    return line;
+  }
+  function buildMixedStepsLine(p) {
+    var steps = el('div', 'mx-steps ans ans-blue');
+    steps.appendChild(document.createTextNode(p.steps.join(' → ')));
+    return steps;
+  }
+  function buildMixedProblem(prob, index) {
+    var wrap = el('div', 'prob mx-prob');
+    wrap.appendChild(el('span', 'pnum', index + 1));
+    wrap.appendChild(buildMixedProblemLine(prob));
+    wrap.appendChild(buildMixedStepsLine(prob));
+    return wrap;
+  }
+
+  /* ---------------- 분수 DOM ---------------- */
+  function buildFractionInner(term) {
+    var wrap = el('span', 'fterm');
+    if (term.w) wrap.appendChild(el('span', 'fwhole', term.w));
+    var fr = el('span', 'ffrac');
+    fr.appendChild(el('span', 'fnum', term.n));
+    fr.appendChild(el('span', 'fbar'));
+    fr.appendChild(el('span', 'fden', term.d));
+    wrap.appendChild(fr);
+    return wrap;
+  }
+  function buildFracAnswerNode(term) {
+    var node;
+    if (term.n === 0) {
+      node = el('span', 'fterm ans ans-red');
+      node.appendChild(el('span', 'fwhole', term.w));
+    } else {
+      node = buildFractionInner(term);
+      node.classList.add('ans', 'ans-red');
+    }
+    return node;
+  }
+  function buildFracProblemLine(prob) {
+    var line = el('div', 'fr-line');
+    line.appendChild(buildFractionInner(prob.a));
+    line.appendChild(el('span', 'fr-op', prob.op));
+    line.appendChild(buildFractionInner(prob.b));
+    line.appendChild(el('span', 'fr-eq', '='));
+    line.appendChild(buildFracAnswerNode(prob.ans));
+    return line;
+  }
+  function buildFracStepLine(prob) {
+    var line = el('div', 'fr-steps ans ans-blue');
+    line.appendChild(buildFractionInner(prob.a));
+    line.appendChild(el('span', 'fr-op', prob.op));
+    line.appendChild(buildFractionInner(prob.b));
+    line.appendChild(el('span', 'fr-eq', '='));
+    line.appendChild(buildFractionInner(prob.convA));
+    line.appendChild(el('span', 'fr-op', prob.op));
+    line.appendChild(buildFractionInner(prob.convB));
+    if (prob.borrowA) {
+      line.appendChild(el('span', 'fr-eq', '='));
+      line.appendChild(buildFractionInner(prob.borrowA));
+      line.appendChild(el('span', 'fr-op', prob.op));
+      line.appendChild(buildFractionInner(prob.borrowB));
+    }
+    return line;
+  }
+  function buildFracProblem(prob, index) {
+    var wrap = el('div', 'prob fr-prob');
+    wrap.appendChild(el('span', 'pnum', index + 1));
+    wrap.appendChild(buildFracProblemLine(prob));
+    wrap.appendChild(buildFracStepLine(prob));
+    return wrap;
+  }
+
+  /* ---------------- 정답 카드 내용 ---------------- */
+  function buildMixedAnswer(prob, card) {
+    card.classList.add('mx-card');
+    card.appendChild(buildMixedProblemLine(prob));
+    card.appendChild(buildMixedStepsLine(prob));
+  }
+  function buildFracAnswer(prob, card) {
+    card.classList.add('fr-card');
+    card.appendChild(buildFracProblemLine(prob));
+    card.appendChild(buildFracStepLine(prob));
+  }
+
+  /* ---------------- 정답 URL 직렬화/파싱 ---------------- */
+  function serializeCompact(prob) { return prob.compact; }
+
+  function parseMixedItem(s) {
+    var node = parseMixedCompact(s);
+    if (!node) return null;
+    var ev = evalTree(node);
+    if (!ev.ok) return null;
+    var disp = printNode(node);
+    return { compact: s, display: disp, steps: [disp].concat(ev.steps), answer: ev.answer };
+  }
+  function parseFracItem(s) { return parseFracProblemCompact(s); }
+
+  PT.registerGrade({
+    grade: '초5',
+    units: [
+      { key: 'u51', label: '1. 자연수의 혼합계산', types: ['mx1', 'mx2', 'mx3', 'mx4', 'mx5'] },
+      { key: 'u55', label: '5. 분수의 덧셈과 뺄셈', types: ['fr1', 'fr2', 'fr3', 'fr4'] }
+    ],
+    types: {
+      mx1: {
+        label: '1) 덧셈과 뺄셈의 혼합 계산',
+        count: 14, cls: 'cols-mx', kind: 'mixed', code: 'a',
+        generate: generateMixedPage, build: buildMixedProblem, buildAnswer: buildMixedAnswer,
+        serialize: serializeCompact, parse: parseMixedItem
+      },
+      mx2: {
+        label: '2) 곱셈과 나눗셈의 혼합 계산',
+        count: 14, cls: 'cols-mx', kind: 'mixed', code: 'b',
+        generate: generateMixedPage, build: buildMixedProblem, buildAnswer: buildMixedAnswer,
+        serialize: serializeCompact, parse: parseMixedItem
+      },
+      mx3: {
+        label: '3) 덧셈, 뺄셈, 곱셈, 나눗셈의 혼합 계산',
+        count: 14, cls: 'cols-mx', kind: 'mixed', code: 'c',
+        generate: generateMixedPage, build: buildMixedProblem, buildAnswer: buildMixedAnswer,
+        serialize: serializeCompact, parse: parseMixedItem
+      },
+      mx4: {
+        label: '4) ( )가 있는 혼합 계산',
+        count: 14, cls: 'cols-mx', kind: 'mixed', code: 'e',
+        generate: generateMixedPage, build: buildMixedProblem, buildAnswer: buildMixedAnswer,
+        serialize: serializeCompact, parse: parseMixedItem
+      },
+      mx5: {
+        label: '5) { }가 있는 혼합 계산',
+        count: 14, cls: 'cols-mx', kind: 'mixed', code: 'f',
+        generate: generateMixedPage, build: buildMixedProblem, buildAnswer: buildMixedAnswer,
+        serialize: serializeCompact, parse: parseMixedItem
+      },
+      fr1: {
+        label: '1) 진분수의 덧셈 (다른 분모)',
+        count: 16, cls: 'cols-fr', kind: 'frac', code: 'g',
+        generate: genFracPage, build: buildFracProblem, buildAnswer: buildFracAnswer,
+        serialize: serializeCompact, parse: parseFracItem
+      },
+      fr2: {
+        label: '2) 대분수의 덧셈 (받아올림 있음)',
+        count: 16, cls: 'cols-fr', kind: 'frac', code: 'h',
+        generate: genFracPage, build: buildFracProblem, buildAnswer: buildFracAnswer,
+        serialize: serializeCompact, parse: parseFracItem
+      },
+      fr3: {
+        label: '3) 진분수의 뺄셈 (다른 분모)',
+        count: 16, cls: 'cols-fr', kind: 'frac', code: 'i',
+        generate: genFracPage, build: buildFracProblem, buildAnswer: buildFracAnswer,
+        serialize: serializeCompact, parse: parseFracItem
+      },
+      fr4: {
+        label: '4) 대분수의 뺄셈 (받아내림 있음)',
+        count: 16, cls: 'cols-fr', kind: 'frac', code: 'j',
+        generate: genFracPage, build: buildFracProblem, buildAnswer: buildFracAnswer,
+        serialize: serializeCompact, parse: parseFracItem
+      }
+    },
+    testApi: {
+      generateMixedPage: generateMixedPage,
+      genMixed1Problem: genMixed1Problem,
+      genMixed2Problem: genMixed2Problem,
+      genMixed3Problem: genMixed3Problem,
+      genMixed4Problem: genMixed4Problem,
+      genMixed5Problem: genMixed5Problem,
+      genChainVals: genChainVals,
+      genFracPage: genFracPage,
+      parseMixedCompact: parseMixedCompact,
+      parseFracProblemCompact: parseFracProblemCompact,
+      makeFracProblem: makeFracProblem,
+      evalTree: evalTree,
+      printNode: printNode,
+      nodeToCompact: nodeToCompact
+    }
+  });
+})();
+
