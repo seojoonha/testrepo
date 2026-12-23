@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연산 PT 시제품 · 초4 1학기 3. 곱셈과 나눗셈</title>
+<style>
+  :root {
+    --ink: #1f2937;
+    --blue: #2563eb;
+    --red: #dc2626;
+    --dash: #a9b2bf;
+    --muted: #64748b;
+    /* 고딕(산세리프) 지정 — 윈도우 학원 PC(맑은 고딕), 안드로이드/iOS, 리눅스(Noto Sans CJK KR) */
+    --font-sans: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', 'NanumGothic', 'Nanum Gothic', sans-serif;
+    --font-num: 'Malgun Gothic', '맑은 고딕', 'Noto Sans KR', 'Noto Sans CJK KR', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #eef1f6;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select { font-family: inherit; }
+  /* 세로셈 숫자(피제수·제수·몫·부분곱·합·번호): 반듯한 고딕 숫자 + 고정폭 숫자 */
+  .pnum, .vdiv .dv, .vdiv .cell, .vdiv .dcell, .vmul .mcell, .answer-eq {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 상단 컨트롤 패널 ================= */
+  .controls {
+    position: sticky; top: 0; z-index: 30;
+    background: #ffffff;
+    border-bottom: 1px solid #dbe2ea;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .07);
+  }
+  .controls-inner {
+    max-width: 1080px; margin: 0 auto;
+    padding: 10px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctrl-label { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+  .pill {
+    appearance: none; border: 1.5px solid #cbd5e1; background: #fff; color: #334155;
+    border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+  }
+  .pill:hover { border-color: #94a3b8; }
+  .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 1px 4px rgba(37, 99, 235, .35); }
+  .pill.off { color: #94a3b8; background: #f8fafc; border-color: #e2e8f0; }
+  .pill.off:hover { color: #64748b; border-color: #cbd5e1; }
+  .unit-chip {
+    display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 8px;
+    background: #eff6ff; color: #1d4ed8; font-size: 14px; font-weight: 800;
+    border: 1.5px solid #bfdbfe; white-space: nowrap;
+  }
+  select {
+    border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 6px 10px;
+    font-size: 13px; font-weight: 600; color: var(--ink); background: #fff;
+    cursor: pointer; max-width: 100%;
+  }
+  select:focus, .pill:focus-visible, .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  #typeSel { min-width: 286px; } /* 고딕체에서 유형 이름 끝 'A'가 잘리지 않게 */
+  .btn {
+    appearance: none; border-radius: 8px; padding: 7px 14px; font-size: 13.5px;
+    font-weight: 800; cursor: pointer; border: 1.5px solid transparent;
+    transition: filter .12s, background .12s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-outline { background: #fff; color: #1d4ed8; border-color: #93c5fd; }
+  .btn-outline.is-on { background: #dbeafe; border-color: #60a5fa; }
+  .btn:hover { filter: brightness(1.06); }
+  .actions { margin-left: auto; }
+  .notice { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .notice.flash { color: #b45309; font-weight: 700; }
+
+  /* ================= 학습지 (A4) ================= */
+  #worksheets { padding: 18px 12px 40px; }
+  .sheet {
+    position: relative;
+    width: 210mm; height: 297mm;
+    padding: 10mm 11mm 9mm;
+    margin: 0 auto 18px;
+    background: #fff;
+    box-shadow: 0 2px 16px rgba(15, 23, 42, .16);
+    border-radius: 2px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sheet-header {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    border-bottom: 2.5px solid var(--ink);
+    padding-bottom: 7px;
+  }
+  .title-block { flex: 1 1 auto; min-width: 0; padding-top: 2px; }
+  .title-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge-pt {
+    display: inline-block; background: var(--blue); color: #fff;
+    font-size: 11px; font-weight: 800; letter-spacing: .04em;
+    padding: 3px 9px; border-radius: 999px; line-height: 1.2; white-space: nowrap;
+  }
+  .title-main { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+  .title-sub { margin-top: 5px; font-size: 17px; font-weight: 700; color: #1d4ed8; line-height: 1.3; }
+  .hdr-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .meta-box {
+    border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 6px 10px;
+    font-size: 12px; line-height: 1.7; color: #475569; font-weight: 600; white-space: nowrap;
+  }
+  .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .qr-link { display: block; line-height: 0; color: inherit; }
+  .qr-link svg { width: 30mm; height: 30mm; display: block; }
+  .qr-label { font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--ink); }
+
+  .name-row {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+    margin: 7px 0 0; font-size: 14px; font-weight: 700;
+  }
+  .name-field { white-space: nowrap; }
+  .name-blank {
+    display: inline-block; width: 70mm; height: 15px;
+    border-bottom: 1.5px solid var(--ink); vertical-align: -2px; margin-left: 2px;
+  }
+  .page-field { font-weight: 800; color: #1d4ed8; white-space: nowrap; }
+
+  .problems { display: grid; flex: 1 1 auto; align-content: space-between; }
+  .problems.cols-div { grid-template-columns: repeat(4, 1fr); column-gap: 8px; row-gap: 22px; margin-top: 16px; }
+  .problems.cols-mul { grid-template-columns: repeat(3, 1fr); column-gap: 16px; row-gap: 18px; margin-top: 16px; }
+
+  .prob { position: relative; padding-left: 23px; }
+  .pnum {
+    position: absolute; left: 0; top: 0;
+    width: 19px; height: 19px; border: 1.5px solid var(--ink); border-radius: 50%;
+    font-size: 11px; font-weight: 800; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ----- 세 자리 수 ÷ 두 자리 수 세로셈 ----- */
+  .vdiv {
+    --cw: 30px; --ch: 27px; --dh: 33px; --gap: 4px; --lead: 42px;
+    display: grid; grid-template-columns: var(--lead) auto; row-gap: 2px;
+  }
+  .vdiv .spacer { height: 0; }
+  .vdiv .cells { display: flex; gap: var(--gap); }
+  .vdiv .cell {
+    width: var(--cw); height: var(--ch);
+    border: 1px dashed var(--dash); border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; line-height: 1; box-sizing: border-box;
+  }
+  .vdiv .qrow { align-self: end; }
+  .vdiv .leaddiv { display: flex; align-items: stretch; justify-content: flex-end; }
+  .vdiv .dv {
+    font-size: 22px; font-weight: 700; line-height: 1; align-self: center;
+    letter-spacing: .01em; padding-right: 1px; white-space: nowrap;
+  }
+  .vdiv .bracket { width: 10px; height: 100%; display: block; flex: 0 0 auto; }
+  .vdiv .bracket path { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+  .vdiv .drow { display: flex; gap: var(--gap); border-top: 2px solid var(--ink); padding-top: 1px; }
+  .vdiv .dcell {
+    width: var(--cw); height: var(--dh);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; line-height: 1;
+  }
+  .vdiv .prow { border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+
+  /* ----- 세 자리 수 × 두 자리 수 세로셈 ----- */
+  .vmul {
+    --cw: 31px; --ch: 27px; --gap: 3px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .vmul .mrow { display: flex; gap: var(--gap); }
+  .vmul .mcell {
+    width: var(--cw); height: var(--ch); box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; line-height: 1;
+  }
+  .vmul .mcell.given, .vmul .mcell.op { font-size: 21px; }
+  .vmul .mcell.cell-dash { border: 1px dashed var(--dash); border-radius: 3px; }
+  .vmul .mrow.line { border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+
+  /* ----- 정답 표시 (파란 중간 풀이 / 빨간 최종 정답) ----- */
+  .ans { visibility: hidden; }
+  .show-answers .ans { visibility: visible; }
+  .ans-blue { color: var(--blue); }
+  .ans-red { color: var(--red); }
+
+  /* ================= 정답 모드 (?mode=answer) ================= */
+  body.answer-mode { background: #f1f5f9; }
+  .answer-view { max-width: 1000px; margin: 0 auto; padding: 14px 12px 44px; }
+  .answer-head {
+    background: #fff; border: 1px solid #dbe2ea; border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .06);
+  }
+  .answer-head .ans-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .answer-head .ans-badge {
+    display: inline-block; background: var(--red); color: #fff;
+    font-size: 12px; font-weight: 800; letter-spacing: .03em;
+    padding: 3px 10px; border-radius: 999px;
+  }
+  .answer-head h1 { margin: 0; font-size: 19px; font-weight: 800; }
+  .answer-head .ans-sub { margin-top: 5px; font-size: 15px; font-weight: 700; color: #1d4ed8; }
+  .answer-head .ans-meta {
+    margin-top: 9px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+    font-size: 13px; color: #475569; font-weight: 600;
+  }
+  .answer-head .ans-meta a {
+    color: #1d4ed8; font-weight: 700; text-decoration: none;
+    border: 1px solid #bfdbfe; background: #eff6ff; padding: 4px 10px; border-radius: 8px;
+  }
+  .answer-legend { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .answer-legend b.blue { color: var(--blue); }
+  .answer-legend b.red { color: var(--red); }
+  .answer-error { background: #fff; border: 1px solid #fecaca; border-radius: 14px; padding: 22px 18px; text-align: center; }
+  .answer-error p { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #b91c1c; }
+  .answer-error a { color: #1d4ed8; font-weight: 700; }
+
+  .answer-grid { display: grid; gap: 10px; }
+  .answer-grid.cols-div { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
+  .answer-grid.cols-mul { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  .answer-card {
+    position: relative; background: #fff; border: 1px solid #dbe2ea; border-radius: 12px;
+    padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+  }
+  .answer-card .pnum { left: 8px; top: 8px; width: 17px; height: 17px; font-size: 10px; }
+  .answer-card .vdiv, .answer-card .vmul { margin-left: 18px; margin-top: 2px; }
+  .answer-card .vdiv { --cw: 21px; --ch: 20px; --dh: 23px; --gap: 2px; --lead: 32px; row-gap: 1px; }
+  .answer-card .vdiv .cell, .answer-card .vdiv .dcell { font-size: 15px; }
+  .answer-card .vdiv .dv { font-size: 15px; }
+  .answer-card .vdiv .bracket { width: 7px; stroke-width: 1.8; }
+  .answer-card .vdiv .prow { padding-bottom: 1px; }
+  .answer-card .vdiv .drow { padding-top: 0; }
+  .answer-card .vmul { --cw: 21px; --ch: 20px; --gap: 2px; gap: 1px; }
+  .answer-card .vmul .mcell { font-size: 15px; }
+  .answer-card .vmul .mcell.given, .answer-card .vmul .mcell.op { font-size: 15px; }
+  .answer-eq {
+    font-size: 12.5px; font-weight: 800; color: #334155; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 인쇄 ================= */
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .controls, .no-print { display: none !important; }
+    #worksheets { padding: 0 !important; }
+    .sheet {
+      width: 210mm; height: 296.5mm;
+      margin: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+      page-break-after: always; break-after: page;
+      page-break-inside: avoid; break-inside: avoid;
+    }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+    .ans { visibility: hidden; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ====== 컨트롤 패널 (인쇄 시 숨김) ====== -->
+  <div class="controls no-print" id="controls">
+    <div class="controls-inner">
+      <div class="ctrl-row">
+        <div class="ctrl-group" id="gradeGroup">
+          <span class="ctrl-label">학년</span>
+          <button type="button" class="pill off" data-grade="예비초" title="시제품에서는 초4만 지원합니다">예비초</button>
+          <button type="button" class="pill off" data-grade="초1" title="시제품에서는 초4만 지원합니다">초1</button>
+          <button type="button" class="pill off" data-grade="초2" title="시제품에서는 초4만 지원합니다">초2</button>
+          <button type="button" class="pill off" data-grade="초3" title="시제품에서는 초4만 지원합니다">초3</button>
+          <button type="button" class="pill active" data-grade="초4" aria-pressed="true">초4</button>
+          <button type="button" class="pill off" data-grade="초5" title="시제품에서는 초4만 지원합니다">초5</button>
+          <button type="button" class="pill off" data-grade="초6" title="시제품에서는 초4만 지원합니다">초6</button>
+        </div>
+        <div class="ctrl-group" id="semesterGroup">
+          <span class="ctrl-label">학기</span>
+          <button type="button" class="pill active" data-sem="1" aria-pressed="true">1학기</button>
+          <button type="button" class="pill off" data-sem="2" title="시제품에서는 1학기만 지원합니다">2학기</button>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-group">
+          <span class="ctrl-label">단원</span>
+          <span class="unit-chip">3. 곱셈과 나눗셈</span>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="typeSel">세부 유형</label>
+          <select id="typeSel">
+            <option value="div" selected>7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A</option>
+            <option value="mul">1) 세 자리 수 × 두 자리 수 A</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="pagesSel">장수</label>
+          <select id="pagesSel">
+            <option value="1" selected>1장</option>
+            <option value="2">2장</option>
+            <option value="3">3장</option>
+            <option value="5">5장</option>
+            <option value="10">10장</option>
+          </select>
+        </div>
+        <div class="ctrl-group actions">
+          <button type="button" class="btn btn-outline" id="toggleAns">정답보기</button>
+          <button type="button" class="btn btn-dark" id="printBtn">🖨️ 프린트</button>
+          <button type="button" class="btn btn-primary" id="newBtn">새 문제</button>
+        </div>
+      </div>
+      <div class="notice" id="notice">시제품 · 초4 1학기 3. 곱셈과 나눗셈의 2가지 유형을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.</div>
+    </div>
+  </div>
+
+  <!-- ====== 학습지 / 정답 화면 ====== -->
+  <div id="worksheets"></div>
+  <div id="answerRoot"></div>
+</div>
+
+<script>
+/* ============================================================
+   Pure-JS QR Code generator (Model 2, Byte mode, ECC L / M)
+   - supports versions 1..20
+   - no external dependencies
+   API:
+     QR.encode(text, eclPreference) -> {version, size, ecl, mask, modules}
+     QR.toSvg(qr, opts)             -> SVG string (with quiet zone)
+   ============================================================ */
+var QR = (function () {
+  'use strict';
+
+  // Error correction codewords per block, indexed by [ecl][version]
+  var ECC_PER_BLOCK = {
+    L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28],
+    M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26]
+  };
+  // Number of error correction blocks, indexed by [ecl][version]
+  var NUM_BLOCKS = {
+    L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8],
+    M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16]
+  };
+  var ECC_FORMAT_BITS = { L: 1, M: 0, Q: 3, H: 2 };
+  var MAX_VERSION = 20;
+
+  function utf8Bytes(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) {
+        out.push(c);
+      } else if (c < 0x800) {
+        out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      } else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+        var c2 = str.charCodeAt(i + 1);
+        if (c2 >= 0xDC00 && c2 <= 0xDFFF) {
+          var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+          out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+          i++;
+        } else {
+          out.push(0xEF, 0xBF, 0xBD);
+        }
+      } else if (c >= 0xD800 && c <= 0xDFFF) {
+        out.push(0xEF, 0xBF, 0xBD);
+      } else {
+        out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+      }
+    }
+    return out;
+  }
+
+  function numRawDataModules(ver) {
+    var result = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      var numAlign = Math.floor(ver / 7) + 2;
+      result -= (25 * numAlign - 10) * numAlign - 55;
+      if (ver >= 7) result -= 36;
+    }
+    return result;
+  }
+
+  function totalCodewords(ver) {
+    return Math.floor(numRawDataModules(ver) / 8);
+  }
+
+  function eccPerBlock(ver, ecl) { return ECC_PER_BLOCK[ecl][ver]; }
+  function numBlocks(ver, ecl) { return NUM_BLOCKS[ecl][ver]; }
+
+  function dataCodewords(ver, ecl) {
+    return totalCodewords(ver) - eccPerBlock(ver, ecl) * numBlocks(ver, ecl);
+  }
+
+  function charCountBits(ver) { return ver <= 9 ? 8 : 16; }
+
+  // Maximum number of text bytes (UTF-8) that fit in byte mode
+  function capacityBytes(ver, ecl) {
+    var bits = dataCodewords(ver, ecl) * 8 - 4 - charCountBits(ver);
+    return Math.floor(bits / 8);
+  }
+
+  function getBit(x, i) { return ((x >>> i) & 1) !== 0; }
+
+  // ---------- Reed-Solomon over GF(256), primitive polynomial 0x11D ----------
+  function rsMultiply(x, y) {
+    var z = 0;
+    for (var i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11D);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z & 0xFF;
+  }
+
+  function rsDivisor(degree) {
+    var result = new Array(degree).fill(0);
+    result[degree - 1] = 1;
+    var root = 1;
+    for (var i = 0; i < degree; i++) {
+      for (var j = 0; j < degree; j++) {
+        result[j] = rsMultiply(result[j], root);
+        if (j + 1 < degree) result[j] ^= result[j + 1];
+      }
+      root = rsMultiply(root, 0x02);
+    }
+    return result;
+  }
+
+  function rsRemainder(data, divisor) {
+    var result = new Array(divisor.length).fill(0);
+    for (var k = 0; k < data.length; k++) {
+      var factor = data[k] ^ result.shift();
+      result.push(0);
+      for (var i = 0; i < divisor.length; i++) {
+        result[i] ^= rsMultiply(divisor[i], factor);
+      }
+    }
+    return result;
+  }
+
+  // ---------- Bit stream & codewords ----------
+  function buildDataCodewords(bytes, ver, ecl) {
+    var bits = [];
+    function append(val, len) {
+      for (var i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+    }
+    append(0x4, 4); // byte mode indicator
+    append(bytes.length, charCountBits(ver));
+    for (var i = 0; i < bytes.length; i++) append(bytes[i], 8);
+
+    var capBits = dataCodewords(ver, ecl) * 8;
+    // terminator (up to 4 zero bits)
+    for (var t = 0; t < 4 && bits.length < capBits; t++) bits.push(0);
+    // pad to byte boundary
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    var words = [];
+    for (var p = 0; p < bits.length; p += 8) {
+      var v = 0;
+      for (var q = 0; q < 8; q++) v = (v << 1) | bits[p + q];
+      words.push(v);
+    }
+    for (var pad = 0xEC; words.length < capBits / 8; pad ^= 0xEC ^ 0x11) {
+      words.push(pad);
+    }
+    return words;
+  }
+
+  function addEccAndInterleave(data, ver, ecl) {
+    var nb = numBlocks(ver, ecl);
+    var eccLen = eccPerBlock(ver, ecl);
+    var raw = totalCodewords(ver);
+    var numShortBlocks = nb - (raw % nb);
+    var shortBlockLen = Math.floor(raw / nb);
+
+    var divisor = rsDivisor(eccLen);
+    var blocks = [];
+    var k = 0;
+    for (var i = 0; i < nb; i++) {
+      var dataLen = shortBlockLen - eccLen + (i < numShortBlocks ? 0 : 1);
+      var dat = data.slice(k, k + dataLen);
+      k += dataLen;
+      var ecc = rsRemainder(dat, divisor);
+      var block = dat.slice();
+      if (i < numShortBlocks) block.push(0); // placeholder so all blocks align when interleaving
+      for (var e = 0; e < ecc.length; e++) block.push(ecc[e]);
+      blocks.push(block);
+    }
+
+    var result = [];
+    for (var idx = 0; idx < blocks[0].length; idx++) {
+      for (var b = 0; b < blocks.length; b++) {
+        if (idx !== shortBlockLen - eccLen || b >= numShortBlocks) {
+          result.push(blocks[b][idx]);
+        }
+      }
+    }
+    return result;
+  }
+
+  function alignmentPositions(ver) {
+    if (ver === 1) return [];
+    var numAlign = Math.floor(ver / 7) + 2;
+    var step = (ver === 32) ? 26 : Math.ceil((ver * 4 + 4) / (numAlign * 2 - 2)) * 2;
+    var result = [6];
+    for (var pos = ver * 4 + 10; result.length < numAlign; pos -= step) {
+      result.splice(1, 0, pos);
+    }
+    return result;
+  }
+
+  function maskBit(mask, x, y) {
+    switch (mask) {
+      case 0: return (x + y) % 2 === 0;
+      case 1: return y % 2 === 0;
+      case 2: return x % 3 === 0;
+      case 3: return (x + y) % 3 === 0;
+      case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+      case 5: return ((x * y) % 2) + ((x * y) % 3) === 0;
+      case 6: return (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
+      case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+    }
+    return false;
+  }
+
+  // ---------- Matrix ----------
+  function buildMatrix(codewords, ver, ecl) {
+    var size = ver * 4 + 17;
+    var modules = [];
+    var isFn = [];
+    for (var y0 = 0; y0 < size; y0++) {
+      modules.push(new Array(size).fill(false));
+      isFn.push(new Array(size).fill(false));
+    }
+    function setFn(x, y, dark) {
+      if (x < 0 || x >= size || y < 0 || y >= size) return;
+      modules[y][x] = !!dark;
+      isFn[y][x] = true;
+    }
+
+    // Timing patterns
+    for (var i = 0; i < size; i++) {
+      setFn(6, i, i % 2 === 0);
+      setFn(i, 6, i % 2 === 0);
+    }
+
+    // Finder patterns (with separators) — drawn after timing so they overwrite it
+    function drawFinder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) {
+        for (var dx = -4; dx <= 4; dx++) {
+          var dist = Math.max(Math.abs(dx), Math.abs(dy));
+          setFn(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+        }
+      }
+    }
+    drawFinder(3, 3);
+    drawFinder(size - 4, 3);
+    drawFinder(3, size - 4);
+
+    // Alignment patterns
+    var align = alignmentPositions(ver);
+    for (var ai = 0; ai < align.length; ai++) {
+      for (var aj = 0; aj < align.length; aj++) {
+        if ((ai === 0 && aj === 0) || (ai === 0 && aj === align.length - 1) || (ai === align.length - 1 && aj === 0)) continue;
+        var ax = align[ai], ay = align[aj];
+        for (var ady = -2; ady <= 2; ady++) {
+          for (var adx = -2; adx <= 2; adx++) {
+            setFn(ax + adx, ay + ady, Math.max(Math.abs(adx), Math.abs(ady)) !== 1);
+          }
+        }
+      }
+    }
+
+    // Format information (placeholder; redrawn with the final mask)
+    function drawFormat(mask) {
+      var data = (ECC_FORMAT_BITS[ecl] << 3) | mask;
+      var rem = data;
+      for (var r = 0; r < 10; r++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      var bits = ((data << 10) | rem) ^ 0x5412;
+      for (var f = 0; f <= 5; f++) setFn(8, f, getBit(bits, f));
+      setFn(8, 7, getBit(bits, 6));
+      setFn(8, 8, getBit(bits, 7));
+      setFn(7, 8, getBit(bits, 8));
+      for (var g = 9; g < 15; g++) setFn(14 - g, 8, getBit(bits, g));
+      for (var h = 0; h < 8; h++) setFn(size - 1 - h, 8, getBit(bits, h));
+      for (var j = 8; j < 15; j++) setFn(8, size - 15 + j, getBit(bits, j));
+      setFn(8, size - 8, true); // dark module
+    }
+    drawFormat(0);
+
+    // Version information (version >= 7)
+    if (ver >= 7) {
+      var vrem = ver;
+      for (var vr = 0; vr < 12; vr++) vrem = (vrem << 1) ^ ((vrem >>> 11) * 0x1F25);
+      var vbits = (ver << 12) | vrem;
+      for (var vi = 0; vi < 18; vi++) {
+        var bit = getBit(vbits, vi);
+        var va = size - 11 + (vi % 3);
+        var vb = Math.floor(vi / 3);
+        setFn(va, vb, bit);
+        setFn(vb, va, bit);
+      }
+    }
+
+    // Place data bits (zig-zag, right to left, skipping column 6)
+    var totalBits = codewords.length * 8;
+    var bitIdx = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) {
+        for (var jj = 0; jj < 2; jj++) {
+          var x = right - jj;
+          var upward = ((right + 1) & 2) === 0;
+          var y = upward ? size - 1 - vert : vert;
+          if (!isFn[y][x] && bitIdx < totalBits) {
+            modules[y][x] = getBit(codewords[bitIdx >>> 3], 7 - (bitIdx & 7));
+            bitIdx++;
+          }
+        }
+      }
+    }
+
+    function applyMask(mask) {
+      for (var my = 0; my < size; my++) {
+        for (var mx = 0; mx < size; mx++) {
+          if (!isFn[my][mx] && maskBit(mask, mx, my)) modules[my][mx] = !modules[my][mx];
+        }
+      }
+    }
+
+    function penalty() {
+      var score = 0;
+      // Rule 1: runs of 5+ same modules in rows/columns
+      function runScore(line) {
+        var s = 0, run = 1;
+        for (var i = 1; i < line.length; i++) {
+          if (line[i] === line[i - 1]) {
+            run++;
+          } else {
+            if (run >= 5) s += 3 + (run - 5);
+            run = 1;
+          }
+        }
+        if (run >= 5) s += 3 + (run - 5);
+        return s;
+      }
+      // Rule 3: 1:1:3:1:1 finder-like pattern with 4 light modules on either side
+      function finderScore(line) {
+        var s = 0;
+        var t = line.map(function (b) { return b ? '1' : '0'; }).join('');
+        var pat1 = '10111010000';
+        var pat2 = '00001011101';
+        for (var i = 0; i + 11 <= t.length; i++) {
+          var sub = t.substr(i, 11);
+          if (sub === pat1 || sub === pat2) s += 40;
+        }
+        return s;
+      }
+      var x, y, line;
+      for (y = 0; y < size; y++) {
+        line = [];
+        for (x = 0; x < size; x++) line.push(modules[y][x]);
+        score += runScore(line) + finderScore(line);
+      }
+      for (x = 0; x < size; x++) {
+        line = [];
+        for (y = 0; y < size; y++) line.push(modules[y][x]);
+        score += runScore(line) + finderScore(line);
+      }
+      // Rule 2: 2x2 blocks of same color
+      for (y = 0; y < size - 1; y++) {
+        for (x = 0; x < size - 1; x++) {
+          var c = modules[y][x];
+          if (c === modules[y][x + 1] && c === modules[y + 1][x] && c === modules[y + 1][x + 1]) score += 3;
+        }
+      }
+      // Rule 4: balance of dark and light modules
+      var dark = 0;
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (modules[y][x]) dark++;
+      var total = size * size;
+      var k = Math.floor(Math.abs(dark * 100 / total - 50) / 5);
+      score += k * 10;
+      return score;
+    }
+
+    var bestMask = 0, bestScore = Infinity;
+    for (var m = 0; m < 8; m++) {
+      applyMask(m);
+      drawFormat(m);
+      var sc = penalty();
+      if (sc < bestScore) { bestScore = sc; bestMask = m; }
+      applyMask(m); // undo
+    }
+    applyMask(bestMask);
+    drawFormat(bestMask);
+
+    return { size: size, modules: modules, mask: bestMask };
+  }
+
+  function encode(text, eclPref) {
+    var bytes = utf8Bytes(text);
+    var levels = eclPref ? [eclPref] : ['M', 'L'];
+    var ecl = null, ver = null;
+    for (var li = 0; li < levels.length && ver === null; li++) {
+      for (var v = 1; v <= MAX_VERSION; v++) {
+        if (bytes.length <= capacityBytes(v, levels[li])) {
+          ecl = levels[li]; ver = v; break;
+        }
+      }
+    }
+    if (ver === null) throw new Error('QR data too long (' + bytes.length + ' bytes)');
+    var data = buildDataCodewords(bytes, ver, ecl);
+    var codewords = addEccAndInterleave(data, ver, ecl);
+    var mat = buildMatrix(codewords, ver, ecl);
+    return { version: ver, size: mat.size, ecl: ecl, mask: mat.mask, modules: mat.modules, bytes: bytes.length };
+  }
+
+  // Render as SVG string with a 4-module quiet zone
+  function toSvg(qr, opts) {
+    opts = opts || {};
+    var quiet = opts.quiet === undefined ? 4 : opts.quiet;
+    var n = qr.size;
+    var dim = n + quiet * 2;
+    var path = [];
+    for (var y = 0; y < n; y++) {
+      var x = 0;
+      while (x < n) {
+        if (!qr.modules[y][x]) { x++; continue; }
+        var start = x;
+        while (x < n && qr.modules[y][x]) x++;
+        path.push('M' + (start + quiet) + ' ' + (y + quiet) + 'h' + (x - start) + 'v1h-' + (x - start) + 'z');
+      }
+    }
+    var label = opts.label || 'QR code';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + dim + ' ' + dim + '" width="' + dim + '" height="' + dim +
+      '" shape-rendering="crispEdges" role="img" aria-label="' + label + '">' +
+      '<rect width="100%" height="100%" fill="#ffffff"/>' +
+      '<path d="' + path.join('') + '" fill="#000000"/>' +
+      '</svg>';
+  }
+
+  return {
+    encode: encode,
+    toSvg: toSvg,
+    capacityBytes: capacityBytes,
+    _internals: {
+      utf8Bytes: utf8Bytes,
+      totalCodewords: totalCodewords,
+      dataCodewords: dataCodewords,
+      addEccAndInterleave: addEccAndInterleave,
+      buildDataCodewords: buildDataCodewords,
+      alignmentPositions: alignmentPositions
+    }
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = QR;
+
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var UNIT_LABEL = '3. 곱셈과 나눗셈';
+  var TITLE_FULL = '초4 1학기 ' + UNIT_LABEL;
+  var TYPES = {
+    div: { key: 'div', label: '7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A', count: 20, cols: 4, cls: 'cols-div' },
+    mul: { key: 'mul', label: '1) 세 자리 수 × 두 자리 수 A', count: 15, cols: 3, cls: 'cols-mul' }
+  };
+  var PAGE_CHOICES = [1, 2, 3, 5, 10];
+  var DEFAULT_NOTICE = '시제품 · 초4 1학기 3. 곱셈과 나눗셈의 2가지 유형을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.';
+  var UNSUPPORTED_NOTICE = '시제품에서는 초4 1학기 3. 곱셈과 나눗셈만 지원합니다. (초4 · 1학기 · 3. 곱셈과 나눗셈)';
+
+  var state = { type: 'div', pageCount: 1, showAnswers: false, sheets: [] };
+
+  /* ---------------- 유틸 ---------------- */
+  function el(tag, className, text) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function randInt(min, max) { // inclusive
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+  function fmtNum(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function digitCells(str, n) {
+    var s = String(str);
+    var arr = new Array(n).fill('');
+    for (var i = 0; i < s.length; i++) arr[n - s.length + i] = s[i];
+    return arr;
+  }
+
+  /* ---------------- 문제 생성 ---------------- */
+  // 7) 세 자리 수 ÷ 두 자리 수 (나머지 있음) A
+  // 제수 10~99, 몫 1~9(한 자리), 나머지 1~제수-1, 피제수 = 제수*몫+나머지 ∈ [100, 999]
+  function generateDivPage() {
+    var out = [];
+    var usedPair = {};
+    var usedDividend = {};
+    var guard = 0;
+    while (out.length < TYPES.div.count && guard < 500000) {
+      guard++;
+      var divisor = randInt(10, 99);
+      var quotient = randInt(1, 9);
+      var remainder = randInt(1, divisor - 1);
+      var dividend = divisor * quotient + remainder;
+      if (dividend < 100 || dividend > 999) continue;
+      if (quotient < 1 || quotient > 9) continue;
+      if (remainder < 1 || remainder >= divisor) continue;
+      var key = dividend + 'd' + divisor;
+      if (usedPair[key] || usedDividend[dividend]) continue;
+      usedPair[key] = true;
+      usedDividend[dividend] = true;
+      out.push({ a: dividend, b: divisor, q: quotient, p: divisor * quotient, r: remainder });
+    }
+    return out;
+  }
+
+  // 1) 세 자리 수 × 두 자리 수 A
+  // 세 자리 수 100~999 × 두 자리 수 10~99
+  function generateMulPage() {
+    var out = [];
+    var usedPair = {};
+    var usedFirst = {};
+    var guard = 0;
+    while (out.length < TYPES.mul.count && guard < 200000) {
+      guard++;
+      var a = randInt(100, 999);
+      var b = randInt(10, 99);
+      var key = a + 'x' + b;
+      if (usedPair[key] || usedFirst[a]) continue;
+      usedPair[key] = true;
+      usedFirst[a] = true;
+      out.push({ a: a, b: b, p1: a * (b % 10), p2: a * Math.floor(b / 10), total: a * b });
+    }
+    return out;
+  }
+
+  /* ---------------- 세로셈 DOM 조립 ---------------- */
+  function makeBracketSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'bracket');
+    svg.setAttribute('viewBox', '0 0 10 30');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M 1 1 Q 10 15 1 29');
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function buildDivVcalc(prob) {
+    var v = el('div', 'vdiv');
+    // 1행: 몫 (점선 격자 3칸, 맨 오른쪽 칸에 빨간 몫)
+    v.appendChild(el('div', 'spacer'));
+    var qrow = el('div', 'cells qrow');
+    for (var i = 0; i < 3; i++) {
+      var qc = el('span', 'cell');
+      if (i === 2) qc.appendChild(el('span', 'ans ans-red', prob.q));
+      qrow.appendChild(qc);
+    }
+    v.appendChild(qrow);
+
+    // 2행: 제수 + ) + 윗 실선 아래 피제수 3자리
+    var lead = el('div', 'leaddiv');
+    lead.appendChild(el('span', 'dv', prob.b));
+    lead.appendChild(makeBracketSvg());
+    v.appendChild(lead);
+
+    var ds = String(prob.a);
+    var drow = el('div', 'drow');
+    for (var d = 0; d < 3; d++) drow.appendChild(el('span', 'dcell', ds[d]));
+    v.appendChild(drow);
+
+    // 3행: 제수 × 몫 (파란색, 오른쪽 정렬) + 아래 실선
+    v.appendChild(el('div', 'spacer'));
+    var prow = el('div', 'cells prow');
+    var pCells = digitCells(prob.p, 3);
+    for (var p = 0; p < 3; p++) {
+      var pc = el('span', 'cell');
+      if (pCells[p] !== '') pc.appendChild(el('span', 'ans ans-blue', pCells[p]));
+      prow.appendChild(pc);
+    }
+    v.appendChild(prow);
+
+    // 4행: 나머지 (파란색, 오른쪽 정렬)
+    v.appendChild(el('div', 'spacer'));
+    var rrow = el('div', 'cells rrow');
+    var rCells = digitCells(prob.r, 3);
+    for (var r = 0; r < 3; r++) {
+      var rc = el('span', 'cell');
+      if (rCells[r] !== '') rc.appendChild(el('span', 'ans ans-blue', rCells[r]));
+      rrow.appendChild(rc);
+    }
+    v.appendChild(rrow);
+
+    return v;
+  }
+
+  function buildDivProblem(prob, index) {
+    var wrap = el('div', 'prob div-prob');
+    wrap.appendChild(el('span', 'pnum', index + 1));
+    wrap.appendChild(buildDivVcalc(prob));
+    return wrap;
+  }
+
+  function buildMulVcalc(prob) {
+    var v = el('div', 'vmul');
+
+    // 1행: 오른쪽 3칸에 피승수
+    var aCells = digitCells(prob.a, 5);
+    var r1 = el('div', 'mrow r1');
+    for (var i = 0; i < 5; i++) {
+      r1.appendChild(el('span', 'mcell ' + (i < 2 ? 'blank' : 'given'), aCells[i]));
+    }
+    v.appendChild(r1);
+
+    // 2행: 왼쪽 × + 오른쪽 2칸 승수 + 아래 실선
+    var r2 = el('div', 'mrow r2 line');
+    r2.appendChild(el('span', 'mcell op', '×'));
+    r2.appendChild(el('span', 'mcell blank', ''));
+    var bCells = digitCells(prob.b, 5);
+    for (var j = 2; j < 5; j++) {
+      r2.appendChild(el('span', 'mcell ' + (j < 3 ? 'blank' : 'given'), bCells[j]));
+    }
+    v.appendChild(r2);
+
+    // 3행: 부분곱1 (일의 자리) — 파란색, 오른쪽 정렬.
+    //      승수의 일의 자리가 0이면 맨 오른쪽 칸에 파란 0만 표시.
+    var r3 = el('div', 'mrow r3');
+    var p1Cells = (prob.p1 === 0) ? ['', '', '', '', '0'] : digitCells(prob.p1, 5);
+    for (var k = 0; k < 5; k++) {
+      var c3 = el('span', 'mcell cell-dash');
+      if (p1Cells[k] !== '') c3.appendChild(el('span', 'ans ans-blue', p1Cells[k]));
+      r3.appendChild(c3);
+    }
+    v.appendChild(r3);
+
+    // 4행: 부분곱2 (십의 자리, 한 칸 왼쪽으로 밀림) — 파란색 + 아래 실선
+    var r4 = el('div', 'mrow r4 line');
+    var p2Cells = digitCells(prob.p2, 4); // 5칸 중 왼쪽 4칸(0~3)에 오른쪽 정렬 → 십의 자리부터 시작
+    for (var m = 0; m < 5; m++) {
+      var c4 = el('span', 'mcell cell-dash');
+      if (m < 4 && p2Cells[m] !== '') c4.appendChild(el('span', 'ans ans-blue', p2Cells[m]));
+      r4.appendChild(c4);
+    }
+    v.appendChild(r4);
+
+    // 5행: 최종합 — 빨간색, 오른쪽 정렬
+    var r5 = el('div', 'mrow r5');
+    var tCells = digitCells(prob.total, 5);
+    for (var n = 0; n < 5; n++) {
+      var c5 = el('span', 'mcell cell-dash');
+      if (tCells[n] !== '') c5.appendChild(el('span', 'ans ans-red', tCells[n]));
+      r5.appendChild(c5);
+    }
+    v.appendChild(r5);
+
+    return v;
+  }
+
+  function buildMulProblem(prob, index) {
+    var wrap = el('div', 'prob mul-prob');
+    wrap.appendChild(el('span', 'pnum', index + 1));
+    wrap.appendChild(buildMulVcalc(prob));
+    return wrap;
+  }
+
+  /* ---------------- 정답 URL & QR ---------------- */
+  function baseUrl() {
+    return window.location.href.split('?')[0].split('#')[0];
+  }
+  function buildAnswerUrl(probs, type, page, total) {
+    var q = probs.map(function (p) {
+      return type === 'div' ? (p.a + 'd' + p.b) : (p.a + 'x' + p.b);
+    }).join(',');
+    return baseUrl() + '?mode=answer&type=' + type + '&q=' + q + '&p=' + page + '&n=' + total;
+  }
+
+  /* ---------------- 학습지 1장 ---------------- */
+  function buildSheet(probs, pageIndex, total) {
+    var type = TYPES[state.type];
+    var sheet = el('section', 'sheet');
+    sheet.setAttribute('data-page', pageIndex + 1);
+
+    // 헤더
+    var header = el('header', 'sheet-header');
+    var tb = el('div', 'title-block');
+    var top = el('div', 'title-top');
+    top.appendChild(el('span', 'badge-pt', '연산 PT'));
+    top.appendChild(el('h1', 'title-main', TITLE_FULL));
+    tb.appendChild(top);
+    tb.appendChild(el('div', 'title-sub', type.label));
+    header.appendChild(tb);
+
+    var hr = el('div', 'hdr-right');
+    var metaBox = el('div', 'meta-box');
+    metaBox.appendChild(el('div', 'meta-line', '날짜 : ________________'));
+    metaBox.appendChild(el('div', 'meta-line', '걸린 시간 : ____________'));
+    hr.appendChild(metaBox);
+
+    var url = buildAnswerUrl(probs, state.type, pageIndex + 1, total);
+    var qrWrap = el('div', 'qr-wrap');
+    var a = document.createElement('a');
+    a.className = 'qr-link';
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.title = '정답 보기 (클릭하거나 폰으로 QR을 찍으세요)';
+    try {
+      var qr = QR.encode(url, 'M');
+      a.innerHTML = QR.toSvg(qr, { label: '정답 QR 코드' });
+    } catch (err) {
+      a.textContent = 'QR 오류';
+    }
+    qrWrap.appendChild(a);
+    qrWrap.appendChild(el('div', 'qr-label', 'QR 정답'));
+    hr.appendChild(qrWrap);
+    header.appendChild(hr);
+    sheet.appendChild(header);
+
+    // 메타 줄: Name / 쪽수
+    var meta = el('div', 'name-row');
+    var nameField = el('div', 'name-field', 'Name : ');
+    nameField.appendChild(el('span', 'name-blank'));
+    meta.appendChild(nameField);
+    meta.appendChild(el('div', 'page-field', (pageIndex + 1) + ' / ' + total));
+    sheet.appendChild(meta);
+
+    // 문제 격자
+    var grid = el('div', 'problems ' + type.cls);
+    for (var i = 0; i < probs.length; i++) {
+      grid.appendChild(state.type === 'div' ? buildDivProblem(probs[i], i) : buildMulProblem(probs[i], i));
+    }
+    sheet.appendChild(grid);
+
+    return sheet;
+  }
+
+  function regenerate() {
+    state.sheets = [];
+    for (var i = 0; i < state.pageCount; i++) {
+      state.sheets.push(state.type === 'div' ? generateDivPage() : generateMulPage());
+    }
+    renderWorksheets();
+  }
+
+  function renderWorksheets() {
+    var wrap = document.getElementById('worksheets');
+    wrap.innerHTML = '';
+    var total = state.sheets.length;
+    for (var i = 0; i < total; i++) wrap.appendChild(buildSheet(state.sheets[i], i, total));
+    wrap.classList.toggle('show-answers', state.showAnswers);
+  }
+
+  /* ---------------- 정답 모드 ---------------- */
+  function parseAnswerItems(type, raw) {
+    var out = [];
+    if (!raw) return out;
+    raw.split(',').forEach(function (s) {
+      s = s.trim();
+      if (type === 'div') {
+        var m = /^(\d{3})d(\d{2})$/.exec(s);
+        if (m) {
+          var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+          if (b > 0) out.push({ a: a, b: b, q: Math.floor(a / b), p: b * Math.floor(a / b), r: a % b });
+        }
+      } else {
+        var mm = /^(\d{3})x(\d{2})$/.exec(s);
+        if (mm) {
+          var a2 = parseInt(mm[1], 10), b2 = parseInt(mm[2], 10);
+          out.push({ a: a2, b: b2, p1: a2 * (b2 % 10), p2: a2 * Math.floor(b2 / 10), total: a2 * b2 });
+        }
+      }
+    });
+    return out;
+  }
+
+  function renderAnswerMode(params) {
+    document.body.classList.add('answer-mode', 'show-answers');
+    document.getElementById('controls').style.display = 'none';
+    document.getElementById('worksheets').style.display = 'none';
+
+    var typeKey = params.get('type') === 'mul' ? 'mul' : 'div';
+    var type = TYPES[typeKey];
+    var items = parseAnswerItems(typeKey, params.get('q') || '');
+    var page = parseInt(params.get('p') || '1', 10);
+    var total = parseInt(params.get('n') || '1', 10);
+    if (!(page >= 1)) page = 1;
+    if (!(total >= 1)) total = 1;
+
+    var root = document.getElementById('answerRoot');
+    root.innerHTML = '';
+    var view = el('div', 'answer-view');
+
+    var head = el('header', 'answer-head');
+    var titleRow = el('div', 'ans-title');
+    titleRow.appendChild(el('span', 'ans-badge', '정답'));
+    titleRow.appendChild(el('h1', TITLE_FULL));
+    head.appendChild(titleRow);
+    head.appendChild(el('div', 'ans-sub', type.label));
+    var metaRow = el('div', 'ans-meta');
+    metaRow.appendChild(el('span', 'ans-page', page + ' / ' + total + ' 쪽'));
+    metaRow.appendChild(el('span', 'ans-count', items.length + '문제'));
+    var back = document.createElement('a');
+    back.href = baseUrl();
+    back.textContent = '← 새 문제 만들기';
+    metaRow.appendChild(back);
+    head.appendChild(metaRow);
+    var legend = el('div', 'answer-legend');
+    legend.appendChild(document.createTextNode('격자 안 '));
+    legend.appendChild(el('b', 'blue', '파란색 = 중간 풀이'));
+    legend.appendChild(document.createTextNode(' · '));
+    legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
+    head.appendChild(legend);
+
+    if (!items.length) {
+      var errBox = el('div', 'answer-error');
+      errBox.appendChild(el('p', '', '정답 정보를 읽을 수 없습니다. 학습지의 QR 코드를 다시 찍어 주세요.'));
+      var backLink = document.createElement('a');
+      backLink.href = baseUrl();
+      backLink.textContent = '문제 만들기 화면으로 돌아가기';
+      errBox.appendChild(backLink);
+      view.appendChild(head);
+      view.appendChild(errBox);
+      root.appendChild(view);
+      return;
+    }
+
+    view.appendChild(head);
+
+    var grid = el('div', 'answer-grid ' + type.cls);
+    for (var i = 0; i < items.length; i++) {
+      var p = items[i];
+      var card = el('div', 'answer-card');
+      card.appendChild(el('span', 'pnum', i + 1));
+      card.appendChild(typeKey === 'div' ? buildDivVcalc(p) : buildMulVcalc(p));
+      var eqText = typeKey === 'div'
+        ? (p.a + ' ÷ ' + p.b + ' = ' + p.q + ' … ' + p.r)
+        : (p.a + ' × ' + p.b + ' = ' + fmtNum(p.total));
+      card.appendChild(el('div', 'answer-eq', eqText));
+      grid.appendChild(card);
+    }
+    view.appendChild(grid);
+    root.appendChild(view);
+  }
+
+  /* ---------------- 컨트롤 패널 ---------------- */
+  var noticeTimer = null;
+  function showNotice(text, flash) {
+    var n = document.getElementById('notice');
+    n.textContent = text;
+    n.classList.toggle('flash', !!flash);
+    if (noticeTimer) clearTimeout(noticeTimer);
+    if (flash) {
+      noticeTimer = setTimeout(function () {
+        n.textContent = DEFAULT_NOTICE;
+        n.classList.remove('flash');
+      }, 3200);
+    }
+  }
+
+  function updateToggleButton() {
+    var b = document.getElementById('toggleAns');
+    b.textContent = state.showAnswers ? '정답숨기기' : '정답보기';
+    b.classList.toggle('is-on', state.showAnswers);
+    b.setAttribute('aria-pressed', state.showAnswers ? 'true' : 'false');
+  }
+
+  function readInitialParams(params) {
+    var t = params.get('type');
+    if (t === 'div' || t === 'mul') state.type = t;
+    var p = parseInt(params.get('pages') || '1', 10);
+    if (PAGE_CHOICES.indexOf(p) !== -1) state.pageCount = p;
+  }
+
+  function bindControls() {
+    document.querySelectorAll('#gradeGroup .pill').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.dataset.grade !== '초4') showNotice(UNSUPPORTED_NOTICE, true);
+        else showNotice(DEFAULT_NOTICE, false);
+      });
+    });
+    document.querySelectorAll('#semesterGroup .pill').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.dataset.sem !== '1') showNotice(UNSUPPORTED_NOTICE, true);
+        else showNotice(DEFAULT_NOTICE, false);
+      });
+    });
+
+    var typeSel = document.getElementById('typeSel');
+    typeSel.value = state.type;
+    typeSel.addEventListener('change', function () {
+      state.type = typeSel.value === 'mul' ? 'mul' : 'div';
+      regenerate();
+      showNotice(DEFAULT_NOTICE, false);
+    });
+
+    var pagesSel = document.getElementById('pagesSel');
+    pagesSel.value = String(state.pageCount);
+    pagesSel.addEventListener('change', function () {
+      state.pageCount = parseInt(pagesSel.value, 10) || 1;
+      regenerate();
+    });
+
+    document.getElementById('newBtn').addEventListener('click', function () {
+      regenerate();
+    });
+
+    document.getElementById('toggleAns').addEventListener('click', function () {
+      state.showAnswers = !state.showAnswers;
+      document.getElementById('worksheets').classList.toggle('show-answers', state.showAnswers);
+      updateToggleButton();
+    });
+
+    document.getElementById('printBtn').addEventListener('click', function () {
+      window.print();
+    });
+    updateToggleButton();
+  }
+
+  function init() {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'answer') {
+      renderAnswerMode(params);
+      window.__APP_READY__ = true;
+      return;
+    }
+    readInitialParams(params);
+    bindControls();
+    regenerate();
+    window.__APP_READY__ = true;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  /* 테스트용 훅 (검증 스크립트에서 사용) */
+  window.__LPT__ = {
+    TYPES: TYPES,
+    state: state,
+    generateDivPage: generateDivPage,
+    generateMulPage: generateMulPage,
+    digitCells: digitCells,
+    buildAnswerUrl: buildAnswerUrl,
+    parseAnswerItems: parseAnswerItems,
+    regenerate: regenerate
+  };
+})();
+</script>
+</body>
+</html>
