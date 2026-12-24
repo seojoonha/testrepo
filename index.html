@@ -120,19 +120,20 @@
   .title-main { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
   .title-sub { margin-top: 5px; font-size: 17px; font-weight: 700; color: #1d4ed8; line-height: 1.3; }
   .hdr-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-  /* 날짜·걸린 시간: 연필로 쓰기 편하게 박스·글자·밑줄을 키웠다 (박스 폭 205px은 제목 1줄 유지 한도) */
+  /* 날짜·걸린 시간: 연필로 쓰기 편하게 라벨 아래에 긴 밑줄을 두고 박스·글자·줄간격을 키웠다.
+     박스 폭 172px은 맑은 고딕 윈도우에서 제목이 1줄로 유지되는 한도(제목 블록 376.7px > 최장 제목 364px). */
   .meta-box {
-    width: 205px;
-    border: 1.5px solid #94a3b8; border-radius: 9px; padding: 10px 12px 10px;
-    display: flex; flex-direction: column; gap: 6px;
+    width: 172px;
+    border: 1.5px solid #94a3b8; border-radius: 9px; padding: 8px 12px 10px;
+    display: flex; flex-direction: column; gap: 7px;
     color: #334155; font-weight: 700; white-space: nowrap;
   }
   .meta-line {
-    display: flex; align-items: flex-end; gap: 5px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 1px;
     font-size: 15.5px; line-height: 1.1; letter-spacing: -.01em;
   }
-  .meta-label { flex: 0 0 auto; padding-bottom: 2px; }
-  .meta-blank { flex: 1 1 auto; min-width: 16mm; height: 25px; border-bottom: 1.5px solid #475569; }
+  .meta-label { flex: 0 0 auto; }
+  .meta-blank { display: block; width: 100%; height: 24px; border-bottom: 1.5px solid #475569; }
   .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .qr-link { display: block; line-height: 0; color: inherit; }
   .qr-link svg { width: 37mm; height: 37mm; display: block; }
