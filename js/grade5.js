@@ -425,11 +425,18 @@
       whole = a.w - b.w; num = A - B;
       if (num < 0) { whole -= 1; num += L; }
     }
-    while (num >= L) { whole += 1; num -= L; }
-    var g = gcd(num, L);
-    var nf = num / g, df = L / g;
+    /* 계산 직후 중간 결과: 통분한 분모 L 그대로 더하거나 뺀 값 (fr4는 받아내림 후) */
+    var rawResult = { w: whole, n: num, d: L };
+    /* 가분수 → 대분수 정리 */
+    var carryWhole = whole, carryNum = num;
+    while (carryNum >= L) { carryWhole += 1; carryNum -= L; }
+    var carryResult = (carryWhole !== whole || carryNum !== num)
+      ? { w: carryWhole, n: carryNum, d: L } : null;
+    /* 약분 */
+    var g = gcd(carryNum, L);
+    var nf = carryNum / g, df = L / g;
     if (nf === 0) df = 1;
-    var ans = { w: whole, n: nf, d: df };
+    var ans = { w: carryWhole, n: nf, d: df };
     var borrowA = null, borrowB = null;
     if (op === '-' && A < B) {
       borrowA = { w: a.w - 1, n: A + L, d: L };
@@ -439,6 +446,7 @@
       op: op, a: a, b: b, L: L,
       convA: convA, convB: convB,
       borrowA: borrowA, borrowB: borrowB,
+      rawResult: rawResult, carryResult: carryResult,
       ans: ans,
       compact: fracTermCompact(a) + (op === '+' ? 'p' : 'm') + fracTermCompact(b)
     };
@@ -553,20 +561,52 @@
     line.appendChild(buildFracAnswerNode(prob.ans));
     return line;
   }
+  function fracValueSame(x, y) {
+    if (!x || !y) return false;
+    if (x.n === 0 && y.n === 0) return x.w === y.w;
+    return x.w === y.w && x.n === y.n && x.d === y.d;
+  }
+  function buildFracStepValue(term) {
+    if (term.n === 0) {
+      var node = el('span', 'fterm');
+      node.appendChild(el('span', 'fwhole', term.w));
+      return node;
+    }
+    return buildFractionInner(term);
+  }
+  function fracStepChain(prob) {
+    var chain = [prob.rawResult || prob.ans];
+    if (prob.carryResult) chain.push(prob.carryResult);
+    if (!fracValueSame(chain[chain.length - 1], prob.ans)) chain.push(prob.ans);
+    return chain;
+  }
   function buildFracStepLine(prob) {
     var line = el('div', 'fr-steps ans ans-blue');
-    line.appendChild(buildFractionInner(prob.a));
-    line.appendChild(el('span', 'fr-op', prob.op));
-    line.appendChild(buildFractionInner(prob.b));
-    line.appendChild(el('span', 'fr-eq', '='));
-    line.appendChild(buildFractionInner(prob.convA));
-    line.appendChild(el('span', 'fr-op', prob.op));
-    line.appendChild(buildFractionInner(prob.convB));
+    /* 같은 등식 안의 항은 줄바꿈으로 끊기지 않게 한 덩어리(fr-seg)로 묶는다.
+       예: "a op b = convA op convB" / "= borrowA op borrowB" / "= raw" / "= carry" / "= ans" */
+    var seg = el('span', 'fr-seg');
+    seg.appendChild(buildFractionInner(prob.a));
+    seg.appendChild(el('span', 'fr-op', prob.op));
+    seg.appendChild(buildFractionInner(prob.b));
+    seg.appendChild(el('span', 'fr-eq', '='));
+    seg.appendChild(buildFractionInner(prob.convA));
+    seg.appendChild(el('span', 'fr-op', prob.op));
+    seg.appendChild(buildFractionInner(prob.convB));
+    line.appendChild(seg);
     if (prob.borrowA) {
-      line.appendChild(el('span', 'fr-eq', '='));
-      line.appendChild(buildFractionInner(prob.borrowA));
-      line.appendChild(el('span', 'fr-op', prob.op));
-      line.appendChild(buildFractionInner(prob.borrowB));
+      seg = el('span', 'fr-seg');
+      seg.appendChild(el('span', 'fr-eq', '='));
+      seg.appendChild(buildFractionInner(prob.borrowA));
+      seg.appendChild(el('span', 'fr-op', prob.op));
+      seg.appendChild(buildFractionInner(prob.borrowB));
+      line.appendChild(seg);
+    }
+    var chain = fracStepChain(prob);
+    for (var i = 0; i < chain.length; i++) {
+      seg = el('span', 'fr-seg');
+      seg.appendChild(el('span', 'fr-eq', '='));
+      seg.appendChild(buildFracStepValue(chain[i]));
+      line.appendChild(seg);
     }
     return line;
   }

@@ -313,6 +313,7 @@
   .fr-steps .fterm { font-size: 12.5px; }
   .fr-steps .fr-op, .fr-steps .fr-eq { font-size: 13px; padding: 0 1px; }
   .fr-steps .fbar { border-top-width: 1.4px; margin: 1px 0; }
+  .fr-steps .fr-seg { display: inline-flex; align-items: center; gap: 2px 3px; }
 
   .answer-grid.cols-mx { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
   .answer-grid.cols-fr { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
@@ -1181,7 +1182,7 @@ var PT = (function () {
       legend.appendChild(document.createTextNode(' · '));
       legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
     } else {
-      legend.appendChild(el('b', 'blue', '파란색 = 통분 풀이'));
+      legend.appendChild(el('b', 'blue', '파란색 = 통분·약분 풀이'));
       legend.appendChild(document.createTextNode(' · '));
       legend.appendChild(el('b', 'red', '빨간색 = 최종 기약분수 정답'));
     }
