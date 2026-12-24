@@ -458,6 +458,11 @@
     return makeFracProblem(s.charAt(idx) === 'p' ? '+' : '-', a, b);
   }
 
+  /* 문제·결과 크기 한도 — 약분·통분이 과도하게 커지지 않게 (초5 수준) */
+  var FR_LCM_MAX = 48;       /* 통분 최소공배수 */
+  var FR_ANS_DEN_MAX = 40;   /* 기약분수 정답의 분모 */
+  var FR_ANS_WHOLE_MAX = 9;  /* 대분수 정답의 자연수 부분 */
+
   function genFracPage(typeKey) {
     var out = [], used = {}, guard = 0;
     var need = TYPES[typeKey].count;
@@ -465,10 +470,12 @@
       guard++;
       var d1 = randInt(2, 12), d2 = randInt(2, 12);
       if (d1 === d2) continue;
+      if (lcm(d1, d2) > FR_LCM_MAX) continue; // 통분 최소공배수 제한
       var n1 = randInt(1, d1 - 1), n2 = randInt(1, d2 - 1);
+      if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue; // 두 분수 모두 항상 기약분수로 시작
       var w1 = 0, w2 = 0, op = '+';
       if (typeKey === 'fr1') {
-        if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue; // 기약진분수
+        /* 진분수의 덧셈 */
       } else if (typeKey === 'fr2') {
         if (n1 * d2 + n2 * d1 < d1 * d2) continue; // 받아올림 필수
         w1 = randInt(1, 5); w2 = randInt(1, 5);
@@ -482,6 +489,10 @@
         op = '-';
       }
       var prob = makeFracProblem(op, { w: w1, n: n1, d: d1 }, { w: w2, n: n2, d: d2 });
+      if (prob.L > FR_LCM_MAX) continue;
+      if (prob.ans.d > FR_ANS_DEN_MAX) continue;   // 기약분수 정답의 분모 제한
+      if (prob.ans.w > FR_ANS_WHOLE_MAX) continue; // 대분수 정답의 자연수 부분 제한
+      if (prob.ans.n >= prob.ans.d) continue;      // 항상 진분수 부분 (안전 확인)
       if (used[prob.compact]) continue;
       used[prob.compact] = true;
       out.push(prob);

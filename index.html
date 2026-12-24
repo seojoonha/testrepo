@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>연산 PT 시제품 · 초4·초5 1학기</title>
+<title>연산 PT 시제품 · 초4·초5·초6</title>
 <style>
   :root {
     --ink: #1f2937;
@@ -330,6 +330,46 @@
   .answer-card.fr-card .fr-steps .fterm { font-size: 11.5px; }
   .answer-card.fr-card .fr-steps .fr-op, .answer-card.fr-card .fr-steps .fr-eq { font-size: 12px; }
 
+  /* ================= 초6 소수의 나눗셈 (세로셈 점선 격자) =================
+     3열 × 4행 = 12문제. 격자 열 = 제수 자릿수 + 피제수 자릿수(내려온 0 포함).
+     소수점은 칸을 차지하지 않고 숫자 칸 오른쪽 경계 아래에 점으로 찍는다. */
+  .problems.cols-ddiv { grid-template-columns: repeat(3, 1fr); column-gap: 10px; row-gap: 10px; margin-top: 14px; }
+  .ddiv-prob { padding-left: 23px; }
+  .vdec { --cols: 6; --gh: 20px; width: 100%; max-width: calc(var(--cols) * 34px); }
+  .vd-row { display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
+  .vd-c {
+    position: relative; height: var(--gh); box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-variant-numeric: tabular-nums;
+    font-weight: 800; line-height: 1; font-size: 15px;
+  }
+  .vd-qrow .vd-c { border-top: 1px dashed var(--dash); border-right: 1px dashed var(--dash); border-bottom: 1px dashed var(--dash); }
+  .vd-qrow .vd-c:first-child { border-left: 1px dashed var(--dash); border-top-left-radius: 3px; }
+  .vd-qrow .vd-c:last-child { border-top-right-radius: 3px; }
+  .vd-mrow .vd-c { font-size: 18px; }
+  .vd-mrow .vd-given { color: var(--ink); }
+  .vd-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--ink); z-index: 2; }
+  .vd-brk { position: absolute; right: -5px; top: -2px; width: 10px; height: calc(var(--gh) + 8px); z-index: 3; pointer-events: none; }
+  .vd-brk path { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .vd-wrow .vd-c { border-right: 1px dashed var(--dash); border-bottom: 1px dashed var(--dash); }
+  .vd-wrow .vd-c:first-child { border-left: 1px dashed var(--dash); }
+  .vd-wrow.vd-first .vd-c { border-top: 1px dashed var(--dash); }
+  .vd-dot { position: absolute; right: -2.5px; bottom: 0; width: 4px; height: 4px; border-radius: 50%; background: currentColor; color: var(--ink); z-index: 4; }
+  .vd-dot.ans-blue { color: var(--blue); }
+  .vd-dot.ans-red { color: var(--red); }
+  .vd-dot.qd { bottom: 1px; }
+  .vd-sub { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--blue); z-index: 3; }
+
+  .answer-grid.cols-ddiv { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
+  .answer-card.ddiv-card { align-items: center; padding: 18px 6px 8px; gap: 5px; }
+  .answer-card .vdec { --gh: 16px; width: calc(var(--cols) * 17px); margin-left: 16px; margin-top: 2px; }
+  .answer-card .vd-c { font-size: 12px; }
+  .answer-card .vd-mrow .vd-c { font-size: 14px; }
+  .answer-card .vd-brk { width: 8px; right: -4px; }
+  .answer-card .vd-dot { width: 3px; height: 3px; right: -2px; }
+  .answer-card .vd-dot.qd { bottom: 1px; }
+  .answer-card .vd-sub { height: 1.5px; }
+
   /* ================= 인쇄 ================= */
   @page { size: A4; margin: 0; }
   @media print {
@@ -355,18 +395,18 @@
       <div class="ctrl-row">
         <div class="ctrl-group" id="gradeGroup">
           <span class="ctrl-label">학년</span>
-          <button type="button" class="pill off" data-grade="예비초" title="시제품에서는 초4·초5만 지원합니다">예비초</button>
-          <button type="button" class="pill off" data-grade="초1" title="시제품에서는 초4·초5만 지원합니다">초1</button>
-          <button type="button" class="pill off" data-grade="초2" title="시제품에서는 초4·초5만 지원합니다">초2</button>
-          <button type="button" class="pill off" data-grade="초3" title="시제품에서는 초4·초5만 지원합니다">초3</button>
+          <button type="button" class="pill off" data-grade="예비초" title="시제품에서는 초4·초5·초6만 지원합니다">예비초</button>
+          <button type="button" class="pill off" data-grade="초1" title="시제품에서는 초4·초5·초6만 지원합니다">초1</button>
+          <button type="button" class="pill off" data-grade="초2" title="시제품에서는 초4·초5·초6만 지원합니다">초2</button>
+          <button type="button" class="pill off" data-grade="초3" title="시제품에서는 초4·초5·초6만 지원합니다">초3</button>
           <button type="button" class="pill active" data-grade="초4" aria-pressed="true">초4</button>
           <button type="button" class="pill" data-grade="초5" aria-pressed="false">초5</button>
-          <button type="button" class="pill off" data-grade="초6" title="시제품에서는 초4·초5만 지원합니다">초6</button>
+          <button type="button" class="pill" data-grade="초6" aria-pressed="false" title="초6 1학기 3. 소수의 나눗셈 / 2학기 2. 소수의 나눗셈">초6</button>
         </div>
         <div class="ctrl-group" id="semesterGroup">
           <span class="ctrl-label">학기</span>
           <button type="button" class="pill active" data-sem="1" aria-pressed="true">1학기</button>
-          <button type="button" class="pill off" data-sem="2" title="시제품에서는 1학기만 지원합니다">2학기</button>
+          <button type="button" class="pill off" data-sem="2" title="초6 2학기: 2. 소수의 나눗셈">2학기</button>
         </div>
       </div>
       <div class="ctrl-row">
@@ -400,7 +440,7 @@
           <button type="button" class="btn btn-primary" id="newBtn">새 문제</button>
         </div>
       </div>
-      <div class="notice" id="notice">시제품 · 초4 1학기 3. 곱셈과 나눗셈 / 초5 1학기 1. 자연수의 혼합계산 · 5. 분수의 덧셈과 뺄셈을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.</div>
+      <div class="notice" id="notice"></div>
     </div>
   </div>
 
@@ -928,6 +968,7 @@ var PT = (function () {
           label: t.label, count: t.count, cls: t.cls, kind: t.kind,
           code: t.code || tk,
           titleFull: grade + ' ' + (u.semester || '1학기') + ' ' + u.label,
+          semester: u.semester || '1학기',
           legend: t.legend || null,
           generate: t.generate, build: t.build, buildAnswer: t.buildAnswer,
           serialize: t.serialize, parse: t.parse
@@ -959,6 +1000,7 @@ var PT = (function () {
 </script>
 <script src="js/grade4.js"></script>
 <script src="js/grade5.js"></script>
+<script src="js/grade6.js"></script>
 <script>
 /* ============================================================
    PT 공통 엔진 — 학습지 조립 · 정답 모드 · 컨트롤 · 초기화
@@ -975,16 +1017,35 @@ var PT = (function () {
   var PAGE_CHOICES = [1, 2, 10, 30];
   function buildDefaultNotice() {
     var parts = PT.gradeOrder.map(function (g) {
-      var units = (UNITS[g] || []).map(function (u) { return u.label; }).join(' · ');
-      return g + ' 1학기 ' + units;
+      var bySem = {};
+      (UNITS[g] || []).forEach(function (u) {
+        var sem = u.semester || '1학기';
+        (bySem[sem] = bySem[sem] || []).push(u.label);
+      });
+      var segs = Object.keys(bySem).map(function (sem) { return sem + ' ' + bySem[sem].join(' · '); });
+      return g + ' ' + segs.join(' / ');
     });
     return '시제품 · ' + parts.join(' / ') + '을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.';
   }
   var DEFAULT_NOTICE = buildDefaultNotice();
-  var UNSUPPORTED_NOTICE = '시제품에서는 ' + PT.gradeOrder.join('·') + ' 1학기만 지원합니다.';
+  var UNSUPPORTED_NOTICE = '시제품에서는 ' + PT.gradeOrder.join('·') + '만 지원합니다.';
+  var UNSUPPORTED_SEMESTER_NOTICE = '이 학년에는 해당 학기의 단원이 없습니다.';
+
+  function unitsFor(grade, semester) {
+    return (UNITS[grade] || []).filter(function (u) { return (u.semester || '1학기') === semester; });
+  }
+  function semestersOf(grade) {
+    var out = [];
+    (UNITS[grade] || []).forEach(function (u) {
+      var s = u.semester || '1학기';
+      if (out.indexOf(s) < 0) out.push(s);
+    });
+    return out;
+  }
+  function semName(code) { return code === '2' ? '2학기' : '1학기'; }
 
   var firstGrade = PT.gradeOrder[0];
-  var state = { grade: firstGrade, unitKey: UNITS[firstGrade][0].key, type: UNITS[firstGrade][0].types[0], pageCount: 1, showAnswers: false, sheets: [] };
+  var state = { grade: firstGrade, semester: '1학기', unitKey: UNITS[firstGrade][0].key, type: UNITS[firstGrade][0].types[0], pageCount: 1, showAnswers: false, sheets: [] };
 
   /* ---------------- 정답 URL & QR ---------------- */
   function baseUrl() {
@@ -1110,6 +1171,11 @@ var PT = (function () {
       legend.appendChild(el('b', 'blue', '파란색 = 중간 풀이'));
       legend.appendChild(document.createTextNode(' · '));
       legend.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
+    } else if (type.kind === 'ddiv') {
+      legend.appendChild(document.createTextNode('격자 안 '));
+      legend.appendChild(el('b', 'blue', '파란색 = 중간 풀이(부분곱·뺄셈)'));
+      legend.appendChild(document.createTextNode(' · '));
+      legend.appendChild(el('b', 'red', '빨간색 = 최종 몫과 소수점 위치'));
     } else if (type.kind === 'mixed') {
       legend.appendChild(el('b', 'blue', '파란색 = 계산 순서별 단계 풀이'));
       legend.appendChild(document.createTextNode(' · '));
@@ -1207,7 +1273,7 @@ var PT = (function () {
   }
 
   function currentUnit() {
-    var list = UNITS[state.grade] || [];
+    var list = unitsFor(state.grade, state.semester);
     for (var i = 0; i < list.length; i++) if (list[i].key === state.unitKey) return list[i];
     return list[0];
   }
@@ -1226,12 +1292,32 @@ var PT = (function () {
       }
     });
   }
+  function updateSemesterPills() {
+    var avail = semestersOf(state.grade);
+    document.querySelectorAll('#semesterGroup .pill').forEach(function (btn) {
+      var sem = semName(btn.dataset.sem);
+      var has = avail.indexOf(sem) !== -1;
+      var on = has && state.semester === sem;
+      btn.classList.toggle('off', !has);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   function updateUnitControls() {
-    var isMulti = (UNITS[state.grade] || []).length > 1;
+    var list = unitsFor(state.grade, state.semester);
+    var isMulti = list.length > 1;
     document.getElementById('unitChipGroup').style.display = isMulti ? 'none' : '';
     document.getElementById('unitSelGroup').style.display = isMulti ? '' : 'none';
     document.getElementById('unitChip').textContent = currentUnit().label;
-    if (isMulti) document.getElementById('unitSel').value = state.unitKey;
+    var unitSel = document.getElementById('unitSel');
+    unitSel.innerHTML = '';
+    list.forEach(function (u) {
+      var o = document.createElement('option');
+      o.value = u.key;
+      o.textContent = u.label;
+      unitSel.appendChild(o);
+    });
+    unitSel.value = state.unitKey;
   }
   function updateTypeOptions() {
     var unit = currentUnit();
@@ -1252,6 +1338,7 @@ var PT = (function () {
     if (t && TYPES[t]) {
       state.type = t;
       state.grade = TYPES[t].grade;
+      state.semester = TYPES[t].semester || '1학기';
       state.unitKey = TYPES[t].unitKey;
     }
     var p = parseInt(params.get('pages') || '1', 10);
@@ -1265,9 +1352,13 @@ var PT = (function () {
         if (!UNITS[g]) { showNotice(UNSUPPORTED_NOTICE, true); return; }
         if (state.grade === g) { showNotice(DEFAULT_NOTICE, false); return; }
         state.grade = g;
-        state.unitKey = UNITS[g][0].key;
-        state.type = UNITS[g][0].types[0];
+        var sems = semestersOf(g);
+        state.semester = sems.indexOf('1학기') !== -1 ? '1학기' : sems[0];
+        var list = unitsFor(g, state.semester);
+        state.unitKey = list[0].key;
+        state.type = list[0].types[0];
         updateGradePills();
+        updateSemesterPills();
         updateUnitControls();
         updateTypeOptions();
         regenerate();
@@ -1276,8 +1367,18 @@ var PT = (function () {
     });
     document.querySelectorAll('#semesterGroup .pill').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        if (btn.dataset.sem !== '1') showNotice(UNSUPPORTED_NOTICE, true);
-        else showNotice(DEFAULT_NOTICE, false);
+        var sem = semName(btn.dataset.sem);
+        var list = unitsFor(state.grade, sem);
+        if (!list.length) { showNotice(UNSUPPORTED_SEMESTER_NOTICE, true); return; }
+        if (state.semester === sem) { showNotice(DEFAULT_NOTICE, false); return; }
+        state.semester = sem;
+        state.unitKey = list[0].key;
+        state.type = list[0].types[0];
+        updateSemesterPills();
+        updateUnitControls();
+        updateTypeOptions();
+        regenerate();
+        showNotice(DEFAULT_NOTICE, false);
       });
     });
 
@@ -1330,11 +1431,13 @@ var PT = (function () {
     }
     readInitialParams(params);
     updateGradePills();
+    updateSemesterPills();
     updateUnitControls();
     updateTypeOptions();
     bindControls();
     regenerate();
     fitWorksheets();
+    showNotice(DEFAULT_NOTICE, false);
     window.addEventListener('resize', fitWorksheets);
     window.addEventListener('orientationchange', fitWorksheets);
     window.__APP_READY__ = true;
