@@ -1,0 +1,381 @@
+  :root {
+    --ink: #1f2937;
+    --blue: #2563eb;
+    --red: #dc2626;
+    --dash: #a9b2bf;
+    --muted: #64748b;
+    /* 고딕(산세리프) 지정 — 윈도우 학원 PC(맑은 고딕), 안드로이드/iOS, 리눅스(Noto Sans CJK KR) */
+    --font-sans: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Noto Sans CJK KR', 'NanumGothic', 'Nanum Gothic', sans-serif;
+    --font-num: 'Malgun Gothic', '맑은 고딕', 'Noto Sans KR', 'Noto Sans CJK KR', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #eef1f6;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select { font-family: inherit; }
+  /* 세로셈 숫자(피제수·제수·몫·부분곱·합·번호): 반듯한 고딕 숫자 + 고정폭 숫자 */
+  .pnum, .vdiv .dv, .vdiv .cell, .vdiv .dcell, .vmul .mcell, .answer-eq {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 상단 컨트롤 패널 ================= */
+  .controls {
+    position: sticky; top: 0; z-index: 30;
+    background: #ffffff;
+    border-bottom: 1px solid #dbe2ea;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .07);
+  }
+  .controls-inner {
+    max-width: 1080px; margin: 0 auto;
+    padding: 10px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctrl-label { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+  .pill {
+    appearance: none; border: 1.5px solid #cbd5e1; background: #fff; color: #334155;
+    border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+  }
+  .pill:hover { border-color: #94a3b8; }
+  .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 1px 4px rgba(37, 99, 235, .35); }
+  .pill.off { color: #94a3b8; background: #f8fafc; border-color: #e2e8f0; }
+  .pill.off:hover { color: #64748b; border-color: #cbd5e1; }
+  .unit-chip {
+    display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 8px;
+    background: #eff6ff; color: #1d4ed8; font-size: 14px; font-weight: 800;
+    border: 1.5px solid #bfdbfe; white-space: nowrap;
+  }
+  select {
+    border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 6px 10px;
+    font-size: 13px; font-weight: 600; color: var(--ink); background: #fff;
+    cursor: pointer; max-width: 100%;
+  }
+  select:focus, .pill:focus-visible, .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  #typeSel { min-width: 286px; } /* 고딕체에서 유형 이름 끝 'A'가 잘리지 않게 */
+  .btn {
+    appearance: none; border-radius: 8px; padding: 7px 14px; font-size: 13.5px;
+    font-weight: 800; cursor: pointer; border: 1.5px solid transparent;
+    transition: filter .12s, background .12s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-outline { background: #fff; color: #1d4ed8; border-color: #93c5fd; }
+  .btn-outline.is-on { background: #dbeafe; border-color: #60a5fa; }
+  .btn:hover { filter: brightness(1.06); }
+  .actions { margin-left: auto; }
+  .notice { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .notice.flash { color: #b45309; font-weight: 700; }
+
+  /* ================= 학습지 (A4) ================= */
+  #worksheets { padding: 18px 12px 40px; }
+  /* ===== 화면(모바일): 문서 가로 넘침을 막고 시트를 화면 폭에 맞춰 축소 =====
+     A4 시트(210mm)가 모바일 뷰포트보다 넓어 문서 전체가 가로로 넓어지면
+     상단 sticky 컨트롤 바가 뷰포트 폭에만 갇혀 왼쪽에 붙는다.
+     화면에서만 #worksheets 안에서 가로 스크롤을 가두고, 시트는 JS가 계산한
+     --sheet-scale(zoom)로 화면 폭에 맞춘다. 인쇄(@media print)에는 적용되지 않는다. */
+  @media screen {
+    #worksheets { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sheet { zoom: var(--sheet-scale, 1); }
+  }
+  .sheet {
+    position: relative;
+    width: 210mm; height: 297mm;
+    padding: 10mm 11mm 9mm;
+    margin: 0 auto 18px;
+    background: #fff;
+    box-shadow: 0 2px 16px rgba(15, 23, 42, .16);
+    border-radius: 2px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sheet-header {
+    display: flex; justify-content: space-between; align-items: stretch; gap: 10px;
+    border-bottom: 2.5px solid var(--ink);
+    padding-bottom: 7px;
+  }
+  /* 왼쪽 타이틀 블록이 헤더 높이(QR 37mm)만큼 늘어나고, 그 아래 빈 공간 끝(검은 구분선 바로 위)에
+     Name 쓰기 줄을 붙인다. */
+  .title-block { flex: 1 1 auto; min-width: 0; padding-top: 2px; display: flex; flex-direction: column; }
+  .title-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge-pt {
+    display: inline-block; background: var(--blue); color: #fff;
+    font-size: 11px; font-weight: 800; letter-spacing: .04em;
+    padding: 3px 9px; border-radius: 999px; line-height: 1.2; white-space: nowrap;
+  }
+  .title-main { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+  .title-sub { margin-top: 5px; font-size: 17px; font-weight: 700; color: #1d4ed8; line-height: 1.3; }
+  .hdr-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  /* 날짜·걸린 시간: 연필로 쓰기 편하게 라벨 아래에 긴 밑줄을 두고 박스·글자·줄간격을 키웠다.
+     박스 폭 172px은 맑은 고딕 윈도우에서 제목이 1줄로 유지되는 한도(제목 블록 376.7px > 최장 제목 364px). */
+  .meta-box {
+    width: 172px;
+    border: 1.5px solid #94a3b8; border-radius: 9px; padding: 8px 12px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+    color: #334155; font-weight: 700; white-space: nowrap;
+  }
+  .meta-line {
+    display: flex; flex-direction: column; align-items: stretch; gap: 1px;
+    font-size: 15.5px; line-height: 1.1; letter-spacing: -.01em;
+  }
+  .meta-label { flex: 0 0 auto; }
+  .meta-blank { display: block; width: 100%; height: 24px; border-bottom: 1.5px solid #475569; }
+  .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .qr-link { display: block; line-height: 0; color: inherit; }
+  .qr-link svg { width: 37mm; height: 37mm; display: block; }
+  .qr-label { font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--ink); }
+
+  /* Name 줄: 검은 구분선 위, 타이틀 블록 아래쪽 빈 공간에 붙는다 */
+  .name-row {
+    display: flex; align-items: flex-end; gap: 5px;
+    margin: auto 0 3px; padding-top: 12px;
+    font-size: 18px; font-weight: 800; color: var(--ink); white-space: nowrap;
+  }
+  .name-label { flex: 0 0 auto; padding-bottom: 4px; }
+  .name-blank {
+    flex: 1 1 auto; min-width: 40mm; height: 32px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  /* 모든 행을 같은 높이(1fr)로 나눠 마지막 행(13·14번 등) 아래에도 다른 행과 같은 풀이 여백을 남긴다 */
+  .problems { display: grid; flex: 1 1 auto; align-content: stretch; grid-auto-rows: 1fr; }
+  .problems.cols-div { grid-template-columns: repeat(4, 1fr); column-gap: 8px; row-gap: 22px; margin-top: 16px; }
+  .problems.cols-mul { grid-template-columns: repeat(3, 1fr); column-gap: 16px; row-gap: 18px; margin-top: 16px; }
+
+  .prob { position: relative; padding-left: 23px; }
+  .pnum {
+    position: absolute; left: 0; top: 0;
+    width: 19px; height: 19px; border: 1.5px solid var(--ink); border-radius: 50%;
+    font-size: 11px; font-weight: 800; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ----- 세 자리 수 ÷ 두 자리 수 세로셈 ----- */
+  .vdiv {
+    --cw: 30px; --ch: 27px; --dh: 33px; --gap: 4px; --lead: 42px;
+    display: grid; grid-template-columns: var(--lead) auto; row-gap: 2px;
+  }
+  .vdiv .spacer { height: 0; }
+  .vdiv .cells { display: flex; gap: var(--gap); }
+  .vdiv .cell {
+    width: var(--cw); height: var(--ch);
+    border: 1px dashed var(--dash); border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; line-height: 1; box-sizing: border-box;
+  }
+  .vdiv .qrow { align-self: end; }
+  .vdiv .leaddiv { display: flex; align-items: stretch; justify-content: flex-end; }
+  .vdiv .dv {
+    font-size: 22px; font-weight: 700; line-height: 1; align-self: center;
+    letter-spacing: .01em; padding-right: 1px; white-space: nowrap;
+  }
+  .vdiv .bracket { width: 10px; height: 100%; display: block; flex: 0 0 auto; }
+  .vdiv .bracket path { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+  .vdiv .drow { display: flex; gap: var(--gap); border-top: 2px solid var(--ink); padding-top: 1px; }
+  .vdiv .dcell {
+    width: var(--cw); height: var(--dh);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; line-height: 1;
+  }
+  .vdiv .prow { border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+
+  /* ----- 세 자리 수 × 두 자리 수 세로셈 ----- */
+  .vmul {
+    --cw: 31px; --ch: 27px; --gap: 3px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .vmul .mrow { display: flex; gap: var(--gap); }
+  .vmul .mcell {
+    width: var(--cw); height: var(--ch); box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; line-height: 1;
+  }
+  .vmul .mcell.given, .vmul .mcell.op { font-size: 21px; }
+  .vmul .mcell.cell-dash { border: 1px dashed var(--dash); border-radius: 3px; }
+  .vmul .mrow.line { border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+
+  /* ----- 정답 표시 (파란 중간 풀이 / 빨간 최종 정답) ----- */
+  .ans { visibility: hidden; }
+  .show-answers .ans { visibility: visible; }
+  .ans-blue { color: var(--blue); }
+  .ans-red { color: var(--red); }
+
+  /* ================= 정답 모드 (?mode=answer) ================= */
+  body.answer-mode { background: #f1f5f9; }
+  .answer-view { max-width: 1000px; margin: 0 auto; padding: 14px 12px 44px; }
+  .answer-head {
+    background: #fff; border: 1px solid #dbe2ea; border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .06);
+  }
+  .answer-head .ans-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .answer-head .ans-badge {
+    display: inline-block; background: var(--red); color: #fff;
+    font-size: 12px; font-weight: 800; letter-spacing: .03em;
+    padding: 3px 10px; border-radius: 999px;
+  }
+  .answer-head h1 { margin: 0; font-size: 19px; font-weight: 800; }
+  .answer-head .ans-sub { margin-top: 5px; font-size: 15px; font-weight: 700; color: #1d4ed8; }
+  .answer-head .ans-meta {
+    margin-top: 9px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+    font-size: 13px; color: #475569; font-weight: 600;
+  }
+  .answer-head .ans-meta a {
+    color: #1d4ed8; font-weight: 700; text-decoration: none;
+    border: 1px solid #bfdbfe; background: #eff6ff; padding: 4px 10px; border-radius: 8px;
+  }
+  .answer-legend { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .answer-legend b.blue { color: var(--blue); }
+  .answer-legend b.red { color: var(--red); }
+  .answer-error { background: #fff; border: 1px solid #fecaca; border-radius: 14px; padding: 22px 18px; text-align: center; }
+  .answer-error p { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #b91c1c; }
+  .answer-error a { color: #1d4ed8; font-weight: 700; }
+
+  .answer-grid { display: grid; gap: 10px; }
+  .answer-grid.cols-div { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
+  .answer-grid.cols-mul { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  .answer-card {
+    position: relative; background: #fff; border: 1px solid #dbe2ea; border-radius: 12px;
+    padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+  }
+  .answer-card .pnum { left: 8px; top: 8px; width: 17px; height: 17px; font-size: 10px; }
+  .answer-card .vdiv, .answer-card .vmul { margin-left: 18px; margin-top: 2px; }
+  .answer-card .vdiv { --cw: 21px; --ch: 20px; --dh: 23px; --gap: 2px; --lead: 32px; row-gap: 1px; }
+  .answer-card .vdiv .cell, .answer-card .vdiv .dcell { font-size: 15px; }
+  .answer-card .vdiv .dv { font-size: 15px; }
+  .answer-card .vdiv .bracket { width: 7px; stroke-width: 1.8; }
+  .answer-card .vdiv .prow { padding-bottom: 1px; }
+  .answer-card .vdiv .drow { padding-top: 0; }
+  .answer-card .vmul { --cw: 21px; --ch: 20px; --gap: 2px; gap: 1px; }
+  .answer-card .vmul .mcell { font-size: 15px; }
+  .answer-card .vmul .mcell.given, .answer-card .vmul .mcell.op { font-size: 15px; }
+  .answer-eq {
+    font-size: 12.5px; font-weight: 800; color: #334155; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 초5 1. 자연수의 혼합계산 ================= */
+  .problems.cols-mx { grid-template-columns: repeat(2, 1fr); column-gap: 14px; row-gap: 6px; margin-top: 14px; }
+  .mx-prob { padding-left: 24px; display: flex; flex-direction: column; }
+  .mx-line {
+    display: flex; align-items: baseline; gap: 4px; white-space: nowrap;
+    font-family: var(--font-num); font-size: 17.5px; font-weight: 800;
+    line-height: 1.3; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  }
+  .mx-eq { flex: 0 0 auto; }
+  .mx-ans { flex: 0 0 auto; min-width: 1.4em; }
+  .mx-steps {
+    margin-top: 3px; font-family: var(--font-num); font-size: 11px; font-weight: 700;
+    line-height: 1.42; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 초5 5. 분수의 덧셈과 뺄셈 ================= */
+  .problems.cols-fr { grid-template-columns: repeat(2, 1fr); column-gap: 14px; row-gap: 4px; margin-top: 12px; }
+  .fr-prob { padding-left: 24px; display: flex; flex-direction: column; }
+  .fterm { display: inline-flex; align-items: center; vertical-align: middle; gap: 2px; }
+  .fwhole { font-family: var(--font-num); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ffrac {
+    display: inline-flex; flex-direction: column; align-items: stretch; justify-content: center;
+    vertical-align: middle; line-height: 1; margin: 0 1px;
+  }
+  .fnum, .fden {
+    font-family: var(--font-num); font-weight: 800; text-align: center; line-height: 1.15;
+    padding: 0 2px; min-width: 1.15em; font-variant-numeric: tabular-nums;
+  }
+  .fbar { display: block; height: 0; border-top: 1.8px solid currentColor; margin: 1.5px 0; }
+  .fr-line {
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 3px;
+    font-family: var(--font-num); font-size: 17px; font-weight: 800; line-height: 1;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .fr-line .fterm { font-size: 16px; }
+  .fr-op { font-size: 18px; font-weight: 800; padding: 0 2px; }
+  .fr-eq { font-size: 18px; font-weight: 800; padding: 0 3px; }
+  .fr-steps {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 2px 3px; margin-top: 5px;
+    font-family: var(--font-num); font-weight: 800; line-height: 1;
+  }
+  .fr-steps .fterm { font-size: 12.5px; }
+  .fr-steps .fr-op, .fr-steps .fr-eq { font-size: 13px; padding: 0 1px; }
+  .fr-steps .fbar { border-top-width: 1.4px; margin: 1px 0; }
+  .fr-steps .fr-seg { display: inline-flex; align-items: center; gap: 2px 3px; }
+
+  .answer-grid.cols-mx { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .answer-grid.cols-fr { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .answer-card.mx-card { align-items: center; padding: 18px 8px 9px; gap: 5px; }
+  .answer-card.mx-card .mx-line {
+    justify-content: center; flex-wrap: wrap; row-gap: 1px; white-space: normal;
+    font-size: 14.5px; text-align: center;
+  }
+  .answer-card.mx-card .mx-steps { text-align: center; font-size: 11px; }
+  .answer-card.fr-card { align-items: center; padding: 18px 6px 9px; gap: 5px; }
+  .answer-card.fr-card .fr-line { justify-content: center; flex-wrap: wrap; row-gap: 3px; font-size: 15px; }
+  .answer-card.fr-card .fr-line .fterm { font-size: 14.5px; }
+  .answer-card.fr-card .fr-op, .answer-card.fr-card .fr-eq { font-size: 15px; }
+  .answer-card.fr-card .fr-steps { justify-content: center; margin-top: 0; }
+  .answer-card.fr-card .fr-steps .fterm { font-size: 11.5px; }
+  .answer-card.fr-card .fr-steps .fr-op, .answer-card.fr-card .fr-steps .fr-eq { font-size: 12px; }
+
+  /* ================= 초6 소수의 나눗셈 (세로셈 점선 격자) =================
+     3열 × 4행 = 12문제. 격자 열 = 제수 자릿수 + 피제수 자릿수(내려온 0 포함).
+     소수점은 칸을 차지하지 않고 숫자 칸 오른쪽 경계 아래에 점으로 찍는다. */
+  .problems.cols-ddiv { grid-template-columns: repeat(3, 1fr); column-gap: 10px; row-gap: 10px; margin-top: 14px; }
+  .ddiv-prob { padding-left: 23px; }
+  .vdec { --cols: 6; --gh: 20px; width: 100%; max-width: calc(var(--cols) * 34px); }
+  .vd-row { display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
+  .vd-c {
+    position: relative; height: var(--gh); box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-variant-numeric: tabular-nums;
+    font-weight: 800; line-height: 1; font-size: 15px;
+  }
+  .vd-qrow .vd-c { border-top: 1px dashed var(--dash); border-right: 1px dashed var(--dash); border-bottom: 1px dashed var(--dash); }
+  .vd-qrow .vd-c:first-child { border-left: 1px dashed var(--dash); border-top-left-radius: 3px; }
+  .vd-qrow .vd-c:last-child { border-top-right-radius: 3px; }
+  .vd-mrow .vd-c { font-size: 18px; }
+  .vd-mrow .vd-given { color: var(--ink); }
+  .vd-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--ink); z-index: 2; }
+  .vd-brk { position: absolute; right: -5px; top: -2px; width: 10px; height: calc(var(--gh) + 8px); z-index: 3; pointer-events: none; }
+  .vd-brk path { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .vd-wrow .vd-c { border-right: 1px dashed var(--dash); border-bottom: 1px dashed var(--dash); }
+  .vd-wrow .vd-c:first-child { border-left: 1px dashed var(--dash); }
+  .vd-wrow.vd-first .vd-c { border-top: 1px dashed var(--dash); }
+  .vd-dot { position: absolute; right: -2.5px; bottom: 0; width: 4px; height: 4px; border-radius: 50%; background: currentColor; color: var(--ink); z-index: 4; }
+  .vd-dot.ans-blue { color: var(--blue); }
+  .vd-dot.ans-red { color: var(--red); }
+  .vd-dot.qd { bottom: 1px; }
+  .vd-sub { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--blue); z-index: 3; }
+
+  .answer-grid.cols-ddiv { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
+  .answer-card.ddiv-card { align-items: center; padding: 18px 6px 8px; gap: 5px; }
+  .answer-card .vdec { --gh: 16px; width: calc(var(--cols) * 17px); margin-left: 16px; margin-top: 2px; }
+  .answer-card .vd-c { font-size: 12px; }
+  .answer-card .vd-mrow .vd-c { font-size: 14px; }
+  .answer-card .vd-brk { width: 8px; right: -4px; }
+  .answer-card .vd-dot { width: 3px; height: 3px; right: -2px; }
+  .answer-card .vd-dot.qd { bottom: 1px; }
+  .answer-card .vd-sub { height: 1.5px; }
+
+  /* ================= 인쇄 ================= */
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .controls, .no-print { display: none !important; }
+    #worksheets { padding: 0 !important; }
+    .sheet {
+      width: 210mm; height: 296.5mm;
+      margin: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+      page-break-after: always; break-after: page;
+      page-break-inside: avoid; break-inside: avoid;
+    }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+    .ans { visibility: hidden; }
+  }

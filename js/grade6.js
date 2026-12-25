@@ -3,7 +3,11 @@
    유형: sd1, sd2 (1학기 3. 소수의 나눗셈)
          sd3, sd4 (2학기 2. 소수의 나눗셈)
    - 모두 나머지 없이 딱 떨어지는 나눗셈, 몫은 소수점 아래 최대 3자리
-   - 세로셈 점선 격자(몫 줄 + 제수/피제수 줄 + 실제 단계 수만큼의 풀이 줄)
+   - 몫에 0이 들어가는 문제(4.05, 1.08, 20 등)도 출제:
+     몫의 0 자리에서는 곱셈(0)·뺄셈(0) 줄을 쓰지 않고 건너뛰고,
+     앞 나머지 줄에 다음 자릿수(내려온 0 포함)를 이어 내려 다음 0이 아닌
+     몫 자리의 부분곱·뺄셈을 진행하는 표준 세로셈 규칙으로 그린다.
+   - 세로셈 점선 격자(몫 줄 + 제수/피제수 줄 + 실제 계산 단계 수만큼의 풀이 줄)
    - 소수점은 칸을 차지하지 않고 숫자 칸 경계 아래(수앤탐 스타일)에 점으로 표시
    ============================================================ */
 (function () {
@@ -29,21 +33,34 @@
     var fp = s.slice(s.length - d).replace(/0+$/, '');
     return fp ? ip + '.' + fp : ip;
   }
-  // 0이 들어가지 않은 L자리 정수
-  function randNoZeroInt(L) {
-    var s = '';
-    for (var i = 0; i < L; i++) s += String(randInt(1, 9));
-    return parseInt(s, 10);
+  // L자리 정수 문자열 (첫 자리는 1~9, allowZero면 나머지 자리에 0 허용)
+  function randDigits(L, allowZero) {
+    var s = String(randInt(1, 9));
+    for (var i = 1; i < L; i++) s += String(allowZero ? randInt(0, 9) : randInt(1, 9));
+    return s;
   }
-  // need의 배수 중 [lo, hi] 범위이고 0이 들어가지 않은 수 하나
-  function randMultipleNoZero(need, lo, hi) {
-    if (need % 10 === 0) return null; /* 어떤 배수든 끝자리가 0 → 불가능 */
+  // need의 배수 중 [lo, hi] 범위이고 조건(0 포함 여부)에 맞는 수 하나
+  //   opts.wantZero         : 0이 들어간 수만
+  //   opts.noTrailingZero   : 끝자리 0 금지 (소수 자릿수가 줄어드는 몫 배제)
+  //   opts.allowTrailingZero: 끝자리 0 허용 (정수 몫의 끝 0 자리)
+  function randMultiple(need, lo, hi, opts) {
+    opts = opts || {};
+    var wantZero = !!opts.wantZero;
     var kmin = Math.ceil(lo / need), kmax = Math.floor(hi / need);
     if (kmin > kmax) return null;
-    for (var i = 0; i < 120; i++) {
+    if (need % 10 === 0) {
+      /* 모든 배수의 끝자리가 0 → 0 없이 만들 수 없고, 끝자리 0 금지면 불가 */
+      if (!wantZero || !opts.allowTrailingZero || opts.noTrailingZero) return null;
+    }
+    var tries = wantZero ? 800 : 120;
+    for (var i = 0; i < tries; i++) {
       var k = randInt(kmin, kmax);
       var q = need * k;
-      if (String(q).indexOf('0') < 0) return q;
+      var s = String(q);
+      var hasZero = s.indexOf('0') >= 0;
+      if (wantZero ? !hasZero : hasZero) continue;
+      if (opts.noTrailingZero && q % 10 === 0) continue;
+      return q;
     }
     return null;
   }
@@ -53,10 +70,14 @@
     }
     return arr;
   }
+  function copySpec(sp) { return { d: sp.d, pA: sp.pA, pB: sp.pB }; } /* zero 표시를 슬롯마다 따로 두려면 복사본이어야 한다 */
   function makeSlots(base, count) {
     var arr = [];
-    for (var i = 0; i < count; i++) arr.push(base[i % base.length]);
+    for (var i = 0; i < count; i++) arr.push(copySpec(base[i % base.length]));
     return shuffle(arr);
+  }
+  function copySlots(list) {
+    return shuffle(list.map(copySpec));
   }
 
   /* ============================================================
@@ -66,8 +87,11 @@
      모델 규칙
      - 피제수 소수 최대 3자리, 제수 소수 최대 2자리
      - 몫은 소수점 아래 최대 3자리에서 나머지 없이 딱 떨어짐
-     - 몫의 각 자릿수는 0이 아님 (세로셈 풀이 줄 구조를 단순·균일하게 유지)
-     - 몫 자릿수(단계) 최대 4 (소수점 아래 셋째 자리까지 내려가는 경우 포함)
+     - 몫에 0이 들어갈 수 있음 (4.05, 1.08, 102, 20 등)
+       · 몫의 0 자리는 풀이 줄(부분곱·뺄셈)을 쓰지 않고 zeroCols 에 기록만 한다
+       · 맨 앞 정수 자리 0(0.25 등)은 원래 몫의 0만 찍고 소수 첫째 자리부터 계산
+       · 소수점 아래 끝자리 0은 몫에 쓰지 않음 (최소 소수 자릿수 d로만 표현)
+     - 몫의 유효 자릿수(0이 아닌 첫 자리부터 센 자릿수) 최대 4 → 풀이 단계 최대 4
      - 내려 계산하는 0의 개수 k = pB - pA + d ≥ 0, 격자 전체 열 수 ≤ 8
      ============================================================ */
   function analyze(aStr, bStr) {
@@ -89,21 +113,30 @@
     }
     if (d < 0 || Qint <= 0) return null;
     var qDs = String(Qint);
-    if (qDs.indexOf('0') >= 0) return null;
-    var L = qDs.length;
+    var L = qDs.length; /* 0이 아닌 첫 자리부터 센 몫의 자릿수 (중간·끝의 0 포함) */
     if (L > 4) return null;
-    if (Qint < pow10(d) && L !== d) return null; /* 0.0x 처럼 소수 첫째 자리가 0인 몫 제외 */
+    if (Qint < pow10(d) && L !== d) return null; /* 0.0x 처럼 소수 첫째 자리가 0인 몫은 제외 (0.xx는 허용) */
 
     var k = pB - pA + d; /* 소수 끝자리 아래로 내려 계산하는 0의 개수 */
     if (k < 0 || k > 4) return null;
     var X = aD + new Array(k + 1).join('0'); /* 피제수 칸에 놓이는 숫자열 (내려온 0 포함) */
     var n = X.length, divCols = bD.length, T = divCols + n;
     if (T > 8) return null;
-    var s = n - L;
+    var s = n - L; /* 몫의 첫(0이 아닌) 자릿수가 놓이는 피제수 열 위치 */
     if (s < 0) return null;
 
-    /* 세로셈 한 단계 = 몫 자릿수 하나: [부분곱 줄, 뺄셈(+내려온 수) 줄] */
-    var steps = [], rem = 0, acc = 0, started = false, ok = true;
+    /* 몫 문자열: d=0이면 정수, 아니면 소수점 삽입. 0.xx 는 정수 자리 0을 앞에 붙인다 */
+    var qStr, qCells;
+    if (d === 0) { qStr = qDs; qCells = qDs; }
+    else if (Qint < pow10(d)) { qStr = '0.' + qDs; qCells = '0' + qDs; }
+    else { qStr = qDs.slice(0, L - d) + '.' + qDs.slice(L - d); qCells = qDs; }
+    var qStart = n - qCells.length; /* 몫 줄 첫 칸의 피제수 열 위치 */
+    if (qStart < 0) return null;
+
+    /* 세로셈 한 단계 = 0이 아닌 몫 자릿수 하나: [부분곱 줄, 뺄셈(+내려온 수) 줄].
+       몫 자리에 0이 오면 그 자리는 줄을 쓰지 않고 건너뛰고(zeroCols),
+       앞 나머지 줄에 다음 자릿수(내려온 0 포함)를 이어 내려 다음 계산을 한다. */
+    var steps = [], zeroCols = [], qFromStart = [], rem = 0, acc = 0, started = false;
     for (var j = 0; j < n; j++) {
       var digit = parseInt(X.charAt(j), 10);
       var cur;
@@ -116,26 +149,27 @@
         cur = rem * 10 + digit;
       }
       var qd = Math.floor(cur / Bint);
-      if (qd <= 0) { ok = false; break; }
+      if (qd === 0) { /* 몫 자리에 0 — 부분곱 0·뺄셈 0 줄을 쓰지 않고 건너뛴다 */
+        zeroCols.push(j);
+        qFromStart.push(0);
+        rem = cur;
+        continue;
+      }
       var prod = qd * Bint;
       rem = cur - prod;
       steps.push({ j: j, qd: qd, cur: cur, prod: prod, rem: rem });
+      qFromStart.push(qd);
     }
-    if (!ok || steps.length !== L || steps[0].j !== s || rem !== 0) return null;
-
-    var qStr;
-    if (d === 0) qStr = qDs;
-    else if (Qint < pow10(d)) qStr = '0.' + qDs;
-    else qStr = qDs.slice(0, L - d) + '.' + qDs.slice(L - d);
-    var qCells = qStr.replace('.', ''); /* 몫 줄에 놓이는 자릿수(소수점 제외) */
-    var qStart = n - qCells.length;     /* 몫 첫 칸의 피제수 열 위치 */
-    if (qStart < 0) return null;
+    if (!started || steps.length === 0 || steps[0].j !== s || rem !== 0) return null;
+    if (qFromStart.length !== L || qFromStart.join('') !== qDs) return null;
+    if (qCells.slice(0, s - qStart).replace(/0/g, '') !== '') return null; /* 몫 앞쪽 0 자리(0.xx의 정수 0)만 허용 */
 
     return {
       aStr: aStr, bStr: bStr, aD: aD, bD: bD, pA: pA, pB: pB,
       d: d, k: k, qint: Qint, qStr: qStr, qCells: qCells, qStart: qStart,
       L: L, n: n, divCols: divCols, T: T,
-      X: X, steps: steps,
+      X: X, steps: steps, zeroCols: zeroCols, zeroCount: zeroCols.length, hasZero: zeroCols.length > 0,
+      s: s,
       /* 소수점 위치: 왼쪽부터 센 '숫자 칸 수' (이 값 - 1 번째 칸의 오른쪽 경계) */
       aDotOrig: pA > 0 ? aD.length - pA : -1, /* 원래 피제수 소수점 (검정) */
       bDotOrig: pB > 0 ? bD.length - pB : -1, /* 원래 제수 소수점 (검정) */
@@ -147,19 +181,25 @@
 
   /* ============================================================
      문제 생성
+     spec.zero 가 true면 몫에 0이 들어가는 문제만 만든다.
      ============================================================ */
   // 1) 소수 ÷ 자연수 — 소수 끝자리 아래 0 없이 딱 떨어짐, 몫 소수 1~2자리
   function genSd1(spec) {
     var d = spec.d; /* 1 or 2 */
-    for (var t = 0; t < 600; t++) {
+    var wantZero = !!spec.zero;
+    var maxTry = wantZero ? 2400 : 600;
+    for (var t = 0; t < maxTry; t++) {
       var B = randInt(2, 30);
+      if (B % 10 === 0) continue; /* Aint 끝자리가 0이 되기 쉬워 pA=d 조건과 충돌 */
       var L;
-      if (Math.random() < 0.1) L = d; /* 몫 < 1 (0.xx) */
+      if (!wantZero && Math.random() < 0.1) L = d; /* 몫 < 1 (0.xx) */
       else {
-        var intDigits = (Math.random() < 0.3 && d + 2 <= 4) ? 2 : 1;
+        var intDigits = (wantZero || Math.random() < 0.3) && d + 2 <= 4 ? 2 : 1;
         L = intDigits + d;
       }
-      var q = randNoZeroInt(L);
+      var qs = randDigits(L, wantZero);
+      if (wantZero && qs.indexOf('0') < 0) continue;
+      var q = parseInt(qs, 10);
       var Aint = B * q;
       if (Aint % 10 === 0) continue; /* 소수 자릿수가 줄어드는 수는 제외 (k = 0 보장) */
       if (Math.floor(Aint / pow10(d)) < 1 || Math.floor(Aint / pow10(d)) > 999) continue;
@@ -174,20 +214,22 @@
   // 2) 소수 ÷ 자연수 (소수 끝자리 아래 0을 내려 계산) — 몫 소수 둘째~셋째 자리
   function genSd2(spec) {
     var d = spec.d; /* 2 or 3 */
-    for (var t = 0; t < 800; t++) {
+    var wantZero = !!spec.zero;
+    var maxTry = wantZero ? 3000 : 800;
+    for (var t = 0; t < maxTry; t++) {
       var pA = (d === 3 && Math.random() < 0.45) ? 2 : 1;
       var B = randInt(2, 30);
       var E1 = d - pA; /* 피제수 끝자리 아래로 내려 계산해야 하는 0의 개수 (1 또는 2) */
       var need = pow10(E1) / gcd(B, pow10(E1));
       if (need % 10 === 0) continue;
       var L;
-      if (Math.random() < 0.06) L = d; /* 몫 < 1 (0.xx) */
+      if (!wantZero && Math.random() < 0.06) L = d; /* 몫 < 1 (0.xx) */
       else {
-        var intDigits = (d === 2 && Math.random() < 0.3) ? 2 : 1;
+        var intDigits = (d === 2 && Math.random() < (wantZero ? 0.4 : 0.3)) ? 2 : 1;
         L = intDigits + d;
       }
       if (L > 4) continue;
-      var q = randMultipleNoZero(need, pow10(L - 1), pow10(L) - 1);
+      var q = randMultiple(need, pow10(L - 1), pow10(L) - 1, { wantZero: wantZero, noTrailingZero: true });
       if (!q) continue;
       var Aint = B * q;
       if (trailingZeros(Aint) !== E1) continue; /* 피제수의 소수 자릿수가 정확히 pA */
@@ -203,8 +245,10 @@
   // 3) 자릿수가 다른 두 소수의 나눗셈 (소수 ÷ 소수, 피제수·제수 소수 자릿수가 서로 다름)
   function genSd3(spec) {
     var pB = spec.pB, pA = spec.pA;
+    var wantZero = !!spec.zero;
     var allowed = { '2,1': [1, 2, 3], '3,2': [1], '1,2': [0, 1, 2], '3,1': [2, 3] }[pA + ',' + pB] || [1];
-    for (var t = 0; t < 800; t++) {
+    var maxTry = wantZero ? 4000 : 800;
+    for (var t = 0; t < maxTry; t++) {
       var d = spec.d;
       if (t > 120 || allowed.indexOf(d) < 0) d = allowed[randInt(0, allowed.length - 1)];
       var bLen = pB + 1; /* 정수 한 자리 + 소수 pB자리 (예: 1.6, 0.77) */
@@ -219,14 +263,15 @@
       var need = pow10(tzTarget) / gcd(Bint, pow10(tzTarget));
       if (need % 10 === 0) continue;
       var L;
-      if (d >= 1 && Math.random() < 0.08) L = d; /* 몫 < 1 */
+      if (!wantZero && d >= 1 && Math.random() < 0.08) L = d; /* 몫 < 1 */
       else {
         var maxInt = 4 - d;
         if (maxInt < 1) continue;
-        var intDigits = (maxInt >= 2 && Math.random() < 0.3) ? 2 : 1;
+        var intDigits = (maxInt >= 2 && (wantZero || Math.random() < 0.3)) ? 2 : 1;
         L = intDigits + d;
       }
-      var q = randMultipleNoZero(need, pow10(L - 1), pow10(L) - 1);
+      if (L > 4) continue;
+      var q = randMultiple(need, pow10(L - 1), pow10(L) - 1, { wantZero: wantZero, noTrailingZero: d > 0, allowTrailingZero: d === 0 });
       if (!q) continue;
       var Aint = Bint * q;
       if (trailingZeros(Aint) !== tzTarget) continue;
@@ -244,7 +289,9 @@
   // 4) 자연수 ÷ 소수
   function genSd4(spec) {
     var pB = spec.pB;
-    for (var t = 0; t < 800; t++) {
+    var wantZero = !!spec.zero;
+    var maxTry = wantZero ? 3000 : 800;
+    for (var t = 0; t < maxTry; t++) {
       var d = spec.d;
       if (t > 220 || d == null) d = randInt(0, pB === 2 ? 2 : 3);
       var bLen = pB + 1; /* 정수 한 자리 + 소수 pB자리 (예: 1.6, 0.08) */
@@ -258,9 +305,10 @@
       var need = pow10(E) / gcd(Bint, pow10(E));
       if (need % 10 === 0) continue;
       var intDigits = (Math.random() < 0.3 && 2 + d <= 4) ? 2 : 1;
+      if (wantZero && 2 + d <= 4) intDigits = 2;
       var L = intDigits + d;
       if (L > 4) continue;
-      var q = randMultipleNoZero(need, pow10(L - 1), pow10(L) - 1);
+      var q = randMultiple(need, pow10(L - 1), pow10(L) - 1, { wantZero: wantZero, noTrailingZero: d > 0, allowTrailingZero: d === 0 });
       if (!q) continue;
       var Aint = Bint * q;
       if (Aint % pow10(E) !== 0) continue;
@@ -286,22 +334,50 @@
     { pB: 1, d: 1 }, { pB: 2, d: 1 }, { pB: 1, d: 2 }, { pB: 1, d: 3 }
   ];
 
+  /* 몫에 0이 들어가는 문제가 1장(12문제)에 2~4문제 섞이도록 zero 슬롯을 고른다 */
+  function assignZeroSlots(slots, count, feasible) {
+    var idx = [];
+    for (var i = 0; i < slots.length; i++) if (feasible(slots[i])) idx.push(i);
+    idx = shuffle(idx);
+    var n = Math.min(count, idx.length);
+    for (var j = 0; j < n; j++) slots[idx[j]].zero = true;
+    return n;
+  }
+  function zeroCountFor(typeKey) {
+    if (typeKey === 'sd4') return randInt(2, 3); /* 자연수÷소수는 정수 몫의 끝 0 자리(d=0) 슬롯에만 */
+    return randInt(2, 4);
+  }
+  function zeroFeasible(typeKey, sp) {
+    if (typeKey === 'sd4') return sp.d === 0;
+    if (typeKey === 'sd3') return !(sp.pA === 1 && sp.pB === 2 && sp.d === 2); /* 이 조합은 0 포함 몫이 나오지 않음 */
+    return true;
+  }
+
   function generateDdivPage(typeKey) {
     var need = TYPES[typeKey].count;
     var slots, gen;
     if (typeKey === 'sd1') { slots = makeSlots([{ d: 1 }, { d: 2 }], need); gen = genSd1; }
     else if (typeKey === 'sd2') { slots = makeSlots([{ d: 3 }, { d: 2 }], need); gen = genSd2; } /* 6문제는 소수 셋째 자리 */
-    else if (typeKey === 'sd3') { slots = shuffle(SD3_SLOTS.slice()); gen = genSd3; }
-    else { slots = shuffle(SD4_SLOTS.slice()); gen = genSd4; }
-    var out = [], used = {}, guard = 0, miss = 0;
-    while (out.length < need && guard < 40000) {
+    else if (typeKey === 'sd3') { slots = copySlots(SD3_SLOTS); gen = genSd3; }
+    else { slots = copySlots(SD4_SLOTS); gen = genSd4; }
+    assignZeroSlots(slots, zeroCountFor(typeKey), function (sp) { return zeroFeasible(typeKey, sp); });
+
+    var out = [], used = {}, guard = 0, miss = 0, slotMiss = 0;
+    while (out.length < need && guard < 60000) {
       guard++;
-      var spec = slots[out.length % slots.length];
-      var p = gen(spec);
-      if (!p) { miss++; if (miss > 6000) break; continue; }
+      var slot = slots[out.length % slots.length];
+      var p = gen({ d: slot.d, pA: slot.pA, pB: slot.pB, zero: !!slot.zero });
+      if (!p) {
+        miss++; slotMiss++;
+        if (slot.zero && slotMiss >= 5) { slot.zero = false; slotMiss = 0; } /* 0 문제가 계속 안 나오면 일반 문제로 대체 */
+        if (miss > 15000) break;
+        continue;
+      }
+      if (slot.zero && !p.hasZero) continue;
       if (used[p.compact]) continue;
       used[p.compact] = true;
       out.push(p);
+      slotMiss = 0;
     }
     return out;
   }
@@ -309,7 +385,11 @@
   /* ============================================================
      세로셈 점선 격자 DOM
      격자 열: [제수 자릿수 | 피제수 자릿수(내려온 0 포함)] = prob.T
-     행: 몫 줄 → 제수·피제수 줄 → (단계마다 부분곱 줄 + 뺄셈 줄)
+     행: 몫 줄 → 제수·피제수 줄 → 0이 아닌 몫 자리(step)마다 부분곱 줄 + 뺄셈 줄
+       · 몫의 0 자리(zeroCols)는 줄을 쓰지 않는다
+       · 뺄셈 줄에는 직전 나머지 뒤에 다음 0이 아닌 몫 자리까지 내려온 자릿수를
+         열 위치 그대로 이어 붙인다 (예: 16.2÷4의 「20」, 306÷3의 「06」)
+       · 마지막 뺄셈 줄: 끝에 남은 내려온 0들, 없으면 나머지 0
      ============================================================ */
   var SVG_NS = 'http://www.w3.org/2000/svg';
   function makeBracketSvg() {
@@ -373,7 +453,7 @@
     }
     v.appendChild(mrow);
 
-    /* 2) 풀이 줄 */
+    /* 2) 풀이 줄 — 0이 아닌 몫 자리(step)마다 [부분곱 줄, 뺄셈 줄] */
     var st = prob.steps;
     var rows = [];
     for (var t = 0; t < st.length; t++) {
@@ -389,14 +469,24 @@
         pc.appendChild(el('span', 'vd-sub ans ans-blue'));
       }
       rows.push(prow);
-      /* 뺄셈(+다음 자리 내려온 수) 줄 */
+
+      /* 뺄셈(+내려온 자릿수) 줄 */
       var isLast = (t === st.length - 1);
-      var diffVal = isLast ? step.rem : (step.rem * 10 + parseInt(prob.X.charAt(step.j + 1), 10));
-      var diffStr = String(diffVal);
-      var dEnd = isLast ? step.j : step.j + 1;
-      var dStart = dEnd - diffStr.length + 1;
       var drow = [];
       for (var c3 = 0; c3 < T; c3++) drow.push(vcell());
+      var diffStr, dEnd;
+      if (!isLast) {
+        var next = st[t + 1];
+        dEnd = next.j;
+        /* 직전 나머지(0이면 생략) 뒤에 다음 0이 아닌 몫 자리까지 내려온 자릿수를 열 그대로 붙인다 */
+        diffStr = (step.rem > 0 ? String(step.rem) : '') + prob.X.substring(step.j + 1, next.j + 1);
+      } else {
+        dEnd = n - 1;
+        /* 마지막 줄: 몫 끝의 0 자리로 내려온 0들(없으면 최종 나머지 0) */
+        var tail = prob.X.substring(step.j + 1);
+        diffStr = tail.length ? tail : '0';
+      }
+      var dStart = dEnd - diffStr.length + 1;
       for (var di = 0; di < diffStr.length; di++) {
         drow[divCols + dStart + di].appendChild(el('span', 'ans ans-blue', diffStr.charAt(di)));
       }
@@ -443,7 +533,7 @@
   }
   function legendSd2(legend) {
     legendCommon(legend);
-    legend.appendChild(document.createTextNode(' · 소수 끝자리 아래로 내려온 0은 파란색'));
+    legend.appendChild(document.createTextNode(' · 소수 끝자리 아래로 내려온 0은 파란색 · 몫의 0 자리는 줄을 건너뛰고 다음 자리를 이어 내림'));
   }
 
   PT.registerGrade({
