@@ -272,10 +272,16 @@
   }
   .mx-eq { flex: 0 0 auto; }
   .mx-ans { flex: 0 0 auto; min-width: 1.4em; }
+  /* 혼합계산 풀이: 단계마다 한 줄씩 "= …" 세로 줄바꿈 (가독성 위해 글씨 확대) */
   .mx-steps {
-    margin-top: 3px; font-family: var(--font-num); font-size: 11px; font-weight: 700;
-    line-height: 1.42; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column; gap: 2px;
+    margin-top: 5px; font-family: var(--font-num); font-size: 13.5px; font-weight: 700;
+    line-height: 1.35; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
   }
+  .mx-steps:empty { display: none; }
+  .mx-step { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+  .mx-step-eq { flex: 0 0 auto; }
+  .mx-step-text { flex: 0 1 auto; }
 
   /* ================= 초5 5. 분수의 덧셈과 뺄셈 ================= */
   .problems.cols-fr { grid-template-columns: repeat(2, 1fr); column-gap: 14px; row-gap: 4px; margin-top: 12px; }
@@ -315,7 +321,7 @@
     justify-content: center; flex-wrap: wrap; row-gap: 1px; white-space: normal;
     font-size: 14.5px; text-align: center;
   }
-  .answer-card.mx-card .mx-steps { text-align: center; font-size: 11px; }
+  .answer-card.mx-card .mx-steps { align-items: flex-start; text-align: left; font-size: 12.5px; }
   .answer-card.fr-card { align-items: center; padding: 18px 6px 9px; gap: 5px; }
   .answer-card.fr-card .fr-line { justify-content: center; flex-wrap: wrap; row-gap: 3px; font-size: 15px; }
   .answer-card.fr-card .fr-line .fterm { font-size: 14.5px; }

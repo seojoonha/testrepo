@@ -519,7 +519,17 @@
   }
   function buildMixedStepsLine(p) {
     var steps = el('div', 'mx-steps ans ans-blue');
-    steps.appendChild(document.createTextNode(p.steps.join(' → ')));
+    /* p.steps = [원식, 중간단계…] — 원식(0)은 문제 줄에 이미 있고 최종답은 윗줄 빨간
+       숫자로 표시되므로, 중간 단계만 한 줄에 하나씩 "= …" 세로 풀이로 내려 적는다.
+       (혹시 마지막 항목이 최종답 문자열과 같으면 그것도 제외한다.) */
+    var end = p.steps.length;
+    if (end > 1 && p.steps[end - 1] === String(p.answer)) end--;
+    for (var i = 1; i < end; i++) {
+      var row = el('div', 'mx-step');
+      row.appendChild(el('span', 'mx-step-eq', '='));
+      row.appendChild(el('span', 'mx-step-text', p.steps[i]));
+      steps.appendChild(row);
+    }
     return steps;
   }
   function buildMixedProblem(prob, index) {
