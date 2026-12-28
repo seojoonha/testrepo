@@ -330,6 +330,33 @@
   .answer-card.fr-card .fr-steps .fterm { font-size: 11.5px; }
   .answer-card.fr-card .fr-steps .fr-op, .answer-card.fr-card .fr-steps .fr-eq { font-size: 12px; }
 
+  /* ================= 초5 2. 약수와 배수 =================
+     2열 × 7행 = 14문제. 문제 아래에 약수·배수를 직접 적을 수 있도록
+     행 높이를 꽉 채우고, 정답(파란 힌트·빨간 답)은 같은 자리에 보였다 숨겼다 한다. */
+  .problems.cols-ym { grid-template-columns: repeat(2, 1fr); column-gap: 16px; row-gap: 4px; margin-top: 12px; }
+  .ym-prob { padding-left: 24px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ym-line {
+    display: flex; align-items: baseline; gap: 5px; flex-wrap: nowrap;
+    font-family: var(--font-num); font-size: 16.5px; font-weight: 800;
+    line-height: 1.3; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  }
+  .ym-q { flex: 0 1 auto; min-width: 0; }
+  .ym-arrow { flex: 0 0 auto; }
+  .ym-hint {
+    margin-top: 3px; font-family: var(--font-num); font-size: 14px; font-weight: 800;
+    line-height: 1.3; font-variant-numeric: tabular-nums;
+  }
+  .ym-ans {
+    margin-top: 2px; font-family: var(--font-num); font-size: 15px; font-weight: 800;
+    line-height: 1.35; word-break: keep-all; font-variant-numeric: tabular-nums;
+  }
+  .answer-grid.cols-ym { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .answer-card.ym-card { align-items: flex-start; padding: 18px 10px 10px 30px; gap: 2px; min-width: 0; }
+  .answer-card.ym-card .ym-line { width: 100%; font-size: 15px; flex-wrap: wrap; row-gap: 1px; }
+  .answer-card.ym-card .ym-arrow { display: none; }
+  .answer-card.ym-card .ym-hint { font-size: 13px; margin-top: 2px; }
+  .answer-card.ym-card .ym-ans { font-size: 14px; }
+
   /* ================= 초6 소수의 나눗셈 (세로셈 점선 격자) =================
      3열 × 4행 = 12문제. 격자 열 = 제수 자릿수 + 피제수 자릿수(내려온 0 포함).
      소수점은 칸을 차지하지 않고 숫자 칸 오른쪽 경계 아래에 점으로 찍는다. */

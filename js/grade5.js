@@ -653,10 +653,250 @@
   }
   function parseFracItem(s) { return parseFracProblemCompact(s); }
 
+  /* ============================================================
+     초5 2. 약수와 배수 (ym1~ym4)
+     ============================================================ */
+  var YM_MULTIPLE_COUNT = 5;
+
+  function divisorsOf(n) {
+    var out = [];
+    for (var d = 1; d <= n; d++) if (n % d === 0) out.push(d);
+    return out;
+  }
+  function divisorCount(n) { return divisorsOf(n).length; }
+  function shuffleInPlace(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function pickDistinctRandom(pool, count, used) {
+    var copy = shuffleInPlace(pool.slice());
+    var out = [];
+    for (var i = 0; i < copy.length && out.length < count; i++) {
+      var item = copy[i];
+      var key = item.compact || String(item);
+      if (used[key]) continue;
+      used[key] = true;
+      out.push(item);
+    }
+    return out;
+  }
+  /* 숫자를 한국어로 읽었을 때 끝소리에 받침이 있으면 '과', 없으면 '와'
+     (10=십→과, 12=십이→와, 14=십사→와, 16=십육→과 …) */
+  function koreanParticle(n) {
+    switch (n % 10) {
+      case 0: case 1: case 3: case 6: case 7: case 8: return '과';
+      default: return '와';
+    }
+  }
+  function multiplesFrom(n, count) {
+    var out = [];
+    for (var i = 1; i <= count; i++) out.push(n * i);
+    return out;
+  }
+
+  /* ----- ym1: 약수 구하기 (10~99, 소수 최대 2개, 나머지는 약수 4~12개인 합성수) ----- */
+  var YM1_PRIMES = [], YM1_COMPOSITES = [];
+  (function () {
+    for (var n = 10; n <= 99; n++) {
+      var c = divisorCount(n);
+      if (c === 2) YM1_PRIMES.push(n);
+      else if (c >= 4 && c <= 12) YM1_COMPOSITES.push(n);
+    }
+  })();
+
+  function makeYm1Problem(n) {
+    var ds = divisorsOf(n);
+    return {
+      n: n, divisors: ds,
+      qText: n + '의 약수',
+      ansText: ds.join(', '),
+      compact: String(n)
+    };
+  }
+  function genYm1Page() {
+    var used = {};
+    var primes = pickDistinctRandom(YM1_PRIMES, 2, used);
+    var composites = pickDistinctRandom(YM1_COMPOSITES, 12, used);
+    if (primes.length + composites.length !== 14) return [];
+    var nums = shuffleInPlace(primes.concat(composites));
+    return nums.map(makeYm1Problem);
+  }
+
+  /* ----- ym2: 공약수 구하기 (12~60, 서로소 정확히 2쌍, 나머지 gcd>=2) -----
+     한 장 구성: 서로소 2 + 한 수가 다른 수의 약수인 쌍 2 +
+     공약수 3개 이상인 (약수 관계가 아닌) 쌍 8 + 나머지 gcd>=2 쌍 2 = 14
+     → gcd>=2 12쌍, 공약수 3개 이상 8쌍 이상, 약수 관계 2쌍으로 고르게 섞는다. */
+  var YM2_COPRIME = [], YM2_DIVISIBLE = [], YM2_RICH_NONDIV = [], YM2_OTHER_NONDIV = [];
+  (function () {
+    for (var a = 12; a <= 60; a++) {
+      for (var b = a + 1; b <= 60; b++) {
+        var g = gcd(a, b);
+        var pair = { a: a, b: b, g: g, compact: a + '-' + b };
+        if (g === 1) YM2_COPRIME.push(pair);
+        else if (b % a === 0) YM2_DIVISIBLE.push(pair);
+        else if (divisorCount(g) >= 3) YM2_RICH_NONDIV.push(pair);
+        else YM2_OTHER_NONDIV.push(pair);
+      }
+    }
+  })();
+  var YM2_NONDIV_POOL = YM2_RICH_NONDIV.concat(YM2_OTHER_NONDIV);
+
+  function makeYm2Problem(a, b) {
+    if (a > b) { var t = a; a = b; b = t; }
+    var g = gcd(a, b);
+    var common = divisorsOf(g);
+    return {
+      a: a, b: b, g: g, common: common,
+      qText: a + koreanParticle(a) + ' ' + b + '의 공약수',
+      hintText: '최대공약수: ' + g,
+      ansText: common.join(', '),
+      compact: a + '-' + b
+    };
+  }
+  function genYm2Page() {
+    var used = {};
+    var cop = pickDistinctRandom(YM2_COPRIME, 2, used);
+    var div = pickDistinctRandom(YM2_DIVISIBLE, 2, used);
+    var rich = pickDistinctRandom(YM2_RICH_NONDIV, 8, used);
+    var extra = pickDistinctRandom(YM2_NONDIV_POOL, 2, used);
+    if (cop.length + div.length + rich.length + extra.length !== 14) return [];
+    var all = shuffleInPlace(cop.concat(div, rich, extra));
+    return all.map(function (p) { return makeYm2Problem(p.a, p.b); });
+  }
+
+  /* ----- ym3: 배수 구하기 (한 자리 2~9와 쉬운 두 자리 11~19를 7개씩) ----- */
+  var YM3_ONE_DIGIT = [2, 3, 4, 5, 6, 7, 8, 9];
+  var YM3_TWO_DIGIT = [11, 12, 13, 14, 15, 16, 17, 18, 19];
+
+  function makeYm3Problem(n) {
+    var ms = multiplesFrom(n, YM_MULTIPLE_COUNT);
+    return {
+      n: n, multiples: ms,
+      qText: n + '의 배수 (작은 수부터 5개)',
+      ansText: ms.join(', '),
+      compact: String(n)
+    };
+  }
+  function genYm3Page() {
+    var used = {};
+    var one = pickDistinctRandom(YM3_ONE_DIGIT, 7, used);
+    var two = pickDistinctRandom(YM3_TWO_DIGIT, 7, used);
+    if (one.length + two.length !== 14) return [];
+    var nums = shuffleInPlace(one.concat(two));
+    return nums.map(makeYm3Problem);
+  }
+
+  /* ----- ym4: 공배수 구하기 (2~18, lcm<=99, 서로소 정확히 2쌍, 나머지 gcd>=2) ----- */
+  var YM4_LCM_MAX = 99;
+  var YM4_COPRIME = [], YM4_DIVISIBLE = [], YM4_NONDIV = [];
+  (function () {
+    for (var a = 2; a <= 18; a++) {
+      for (var b = a + 1; b <= 18; b++) {
+        var l = lcm(a, b);
+        if (l > YM4_LCM_MAX) continue;
+        var g = gcd(a, b);
+        var pair = { a: a, b: b, g: g, l: l, compact: a + '-' + b };
+        if (g === 1) YM4_COPRIME.push(pair);
+        else if (b % a === 0) YM4_DIVISIBLE.push(pair);
+        else YM4_NONDIV.push(pair);
+      }
+    }
+  })();
+
+  function makeYm4Problem(a, b) {
+    if (a > b) { var t = a; a = b; b = t; }
+    var l = lcm(a, b);
+    var ms = multiplesFrom(l, YM_MULTIPLE_COUNT);
+    return {
+      a: a, b: b, lcm: l, multiples: ms,
+      qText: a + koreanParticle(a) + ' ' + b + '의 공배수 (작은 수부터 5개)',
+      hintText: '최소공배수: ' + l,
+      ansText: ms.join(', '),
+      compact: a + '-' + b
+    };
+  }
+  function genYm4Page() {
+    var used = {};
+    var cop = pickDistinctRandom(YM4_COPRIME, 2, used);
+    var div = pickDistinctRandom(YM4_DIVISIBLE, 2, used);
+    var nondiv = pickDistinctRandom(YM4_NONDIV, 10, used);
+    if (cop.length + div.length + nondiv.length !== 14) return [];
+    var all = shuffleInPlace(cop.concat(div, nondiv));
+    return all.map(function (p) { return makeYm4Problem(p.a, p.b); });
+  }
+
+  function generateYmPage(typeKey) {
+    var gens = { ym1: genYm1Page, ym2: genYm2Page, ym3: genYm3Page, ym4: genYm4Page };
+    return gens[typeKey]();
+  }
+
+  /* ---------------- 약수·배수 DOM ---------------- */
+  function appendYmProblemBody(prob, container) {
+    var line = el('div', 'ym-line');
+    line.appendChild(el('span', 'ym-q', prob.qText));
+    line.appendChild(el('span', 'ym-arrow', '→'));
+    container.appendChild(line);
+    if (prob.hintText) container.appendChild(el('div', 'ym-hint ans ans-blue', prob.hintText));
+    container.appendChild(el('div', 'ym-ans ans ans-red', prob.ansText));
+  }
+  function buildYmProblem(prob, index) {
+    var wrap = el('div', 'prob ym-prob');
+    wrap.appendChild(el('span', 'pnum', index + 1));
+    appendYmProblemBody(prob, wrap);
+    return wrap;
+  }
+  function buildYmAnswer(prob, card) {
+    card.classList.add('ym-card');
+    appendYmProblemBody(prob, card);
+  }
+
+  /* ---------------- 약수·배수 직렬화/파싱 ---------------- */
+  function parseYm1Item(s) {
+    if (!/^\d+$/.test(s)) return null;
+    var n = parseInt(s, 10);
+    if (n < 10 || n > 99) return null;
+    return makeYm1Problem(n);
+  }
+  function parseYm2Item(s) {
+    var m = /^(\d+)-(\d+)$/.exec(s);
+    if (!m) return null;
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (a === b || a < 12 || a > 60 || b < 12 || b > 60) return null;
+    return makeYm2Problem(a, b);
+  }
+  function parseYm3Item(s) {
+    if (!/^\d+$/.test(s)) return null;
+    var n = parseInt(s, 10);
+    if (!((n >= 2 && n <= 9) || (n >= 11 && n <= 19))) return null;
+    return makeYm3Problem(n);
+  }
+  function parseYm4Item(s) {
+    var m = /^(\d+)-(\d+)$/.exec(s);
+    if (!m) return null;
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (a === b || a < 2 || a > 18 || b < 2 || b > 18) return null;
+    if (lcm(a, b) > YM4_LCM_MAX) return null;
+    return makeYm4Problem(a, b);
+  }
+
+  function makeYmLegend(withHint) {
+    return function (legendEl) {
+      if (withHint) {
+        legendEl.appendChild(el('b', 'blue', '파란색 = 최대공약수·최소공배수 힌트'));
+        legendEl.appendChild(document.createTextNode(' · '));
+      }
+      legendEl.appendChild(el('b', 'red', '빨간색 = 최종 정답'));
+    };
+  }
+
   PT.registerGrade({
     grade: '초5',
     units: [
       { key: 'u51', label: '1. 자연수의 혼합계산', types: ['mx1', 'mx2', 'mx3', 'mx4', 'mx5'] },
+      { key: 'u52', label: '2. 약수와 배수', types: ['ym1', 'ym2', 'ym3', 'ym4'] },
       { key: 'u55', label: '5. 분수의 덧셈과 뺄셈', types: ['fr1', 'fr2', 'fr3', 'fr4'] }
     ],
     types: {
@@ -713,9 +953,43 @@
         count: 16, cls: 'cols-fr', kind: 'frac', code: 'j',
         generate: genFracPage, build: buildFracProblem, buildAnswer: buildFracAnswer,
         serialize: serializeCompact, parse: parseFracItem
+      },
+      ym1: {
+        label: '1) 약수 구하기',
+        count: 14, cls: 'cols-ym', kind: 'ym', code: 'u',
+        generate: generateYmPage, build: buildYmProblem, buildAnswer: buildYmAnswer,
+        serialize: serializeCompact, parse: parseYm1Item, legend: makeYmLegend(false)
+      },
+      ym2: {
+        label: '2) 공약수 구하기',
+        count: 14, cls: 'cols-ym', kind: 'ym', code: 'v',
+        generate: generateYmPage, build: buildYmProblem, buildAnswer: buildYmAnswer,
+        serialize: serializeCompact, parse: parseYm2Item, legend: makeYmLegend(true)
+      },
+      ym3: {
+        label: '3) 배수 구하기',
+        count: 14, cls: 'cols-ym', kind: 'ym', code: 'w',
+        generate: generateYmPage, build: buildYmProblem, buildAnswer: buildYmAnswer,
+        serialize: serializeCompact, parse: parseYm3Item, legend: makeYmLegend(false)
+      },
+      ym4: {
+        label: '4) 공배수 구하기',
+        count: 14, cls: 'cols-ym', kind: 'ym', code: 'x',
+        generate: generateYmPage, build: buildYmProblem, buildAnswer: buildYmAnswer,
+        serialize: serializeCompact, parse: parseYm4Item, legend: makeYmLegend(true)
       }
     },
     testApi: {
+      genYm1Page: genYm1Page,
+      genYm2Page: genYm2Page,
+      genYm3Page: genYm3Page,
+      genYm4Page: genYm4Page,
+      makeYm1Problem: makeYm1Problem,
+      makeYm2Problem: makeYm2Problem,
+      makeYm3Problem: makeYm3Problem,
+      makeYm4Problem: makeYm4Problem,
+      divisorsOf: divisorsOf,
+      koreanParticle: koreanParticle,
       generateMixedPage: generateMixedPage,
       genMixed1Problem: genMixed1Problem,
       genMixed2Problem: genMixed2Problem,
