@@ -775,7 +775,8 @@
     var ms = multiplesFrom(n, YM_MULTIPLE_COUNT);
     return {
       n: n, multiples: ms,
-      qText: n + '의 배수 (작은 수부터 5개)',
+      qText: n + '의 배수',
+      firstSuffix: ' (작은 수부터 5개)',
       ansText: ms.join(', '),
       compact: String(n)
     };
@@ -812,7 +813,8 @@
     var ms = multiplesFrom(l, YM_MULTIPLE_COUNT);
     return {
       a: a, b: b, lcm: l, multiples: ms,
-      qText: a + koreanParticle(a) + ' ' + b + '의 공배수 (작은 수부터 5개)',
+      qText: a + koreanParticle(a) + ' ' + b + '의 공배수',
+      firstSuffix: ' (작은 수부터 5개)',
       hintText: '최소공배수: ' + l,
       ansText: ms.join(', '),
       compact: a + '-' + b
@@ -834,9 +836,11 @@
   }
 
   /* ---------------- 약수·배수 DOM ---------------- */
-  function appendYmProblemBody(prob, container) {
+  /* firstSuffix는 그 장의 1번 문제(index === 0)에만 붙인다(배수·공배수의 ' (작은 수부터 5개)'). */
+  function appendYmProblemBody(prob, container, index) {
     var line = el('div', 'ym-line');
-    line.appendChild(el('span', 'ym-q', prob.qText));
+    var qText = prob.qText + (index === 0 && prob.firstSuffix ? prob.firstSuffix : '');
+    line.appendChild(el('span', 'ym-q', qText));
     line.appendChild(el('span', 'ym-arrow', '→'));
     container.appendChild(line);
     if (prob.hintText) container.appendChild(el('div', 'ym-hint ans ans-blue', prob.hintText));
@@ -845,12 +849,12 @@
   function buildYmProblem(prob, index) {
     var wrap = el('div', 'prob ym-prob');
     wrap.appendChild(el('span', 'pnum', index + 1));
-    appendYmProblemBody(prob, wrap);
+    appendYmProblemBody(prob, wrap, index);
     return wrap;
   }
-  function buildYmAnswer(prob, card) {
+  function buildYmAnswer(prob, card, index) {
     card.classList.add('ym-card');
-    appendYmProblemBody(prob, card);
+    appendYmProblemBody(prob, card, index);
   }
 
   /* ---------------- 약수·배수 직렬화/파싱 ---------------- */

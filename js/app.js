@@ -51,7 +51,7 @@ var PT = (function () {
            code: 'd',                    // QR URL용 짧은 별칭 (?t=d). 생략하면 typeKey 사용
            generate: function (typeKey) { return [problem, ...]; },
            build: function (problem, index) { return 문제 DOM; },
-           buildAnswer: function (problem, cardEl) { 정답 카드에 내용 채우기; },
+           buildAnswer: function (problem, cardEl, index) { 정답 카드에 내용 채우기; },  // index(0부터) 포함: 1번 문제 전용 문구용
            serialize: function (problem) { return 'q 파라미터 한 문제분 문자열'; },
            parse: function (str) { return problem 또는 null; },
            legend: optional function (legendEl) { ... }  // 정답 화면 범례(선택)
@@ -352,7 +352,7 @@ var PT = (function () {
       var p = items[i];
       var card = el('div', 'answer-card');
       card.appendChild(el('span', 'pnum', i + 1));
-      type.buildAnswer(p, card);
+      type.buildAnswer(p, card, i);
       grid.appendChild(card);
     }
     view.appendChild(grid);
