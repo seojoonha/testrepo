@@ -173,8 +173,8 @@
       /* 소수점 위치: 왼쪽부터 센 '숫자 칸 수' (이 값 - 1 번째 칸의 오른쪽 경계) */
       aDotOrig: pA > 0 ? aD.length - pA : -1, /* 원래 피제수 소수점 (검정) */
       bDotOrig: pB > 0 ? bD.length - pB : -1, /* 원래 제수 소수점 (검정) */
-      aDotMove: pB > 0 ? n - d : -1,          /* 옮긴 피제수 소수점 (파랑): 몫 소수점과 같은 자리 */
-      bDotMove: pB > 0 ? bD.length : -1,      /* 옮긴 제수 소수점 (파랑): 제수 끝자리 뒤 */
+      aDotMove: pB > 0 ? n - d : -1,          /* 옮긴 피제수 소수점 위치 값(계산·호환용, 화면에는 그리지 않음) */
+      bDotMove: pB > 0 ? bD.length : -1,      /* 옮긴 제수 소수점 위치 값(계산·호환용, 화면에는 그리지 않음) */
       compact: aStr + 'd' + bStr
     };
   }
@@ -403,8 +403,8 @@
     svg.appendChild(p);
     return svg;
   }
-  function dotEl(kind) { /* given: 검정(문제), q: 빨강(몫 소수점), mv: 파랑(옮긴 소수점) */
-    var cls = 'vd-dot' + (kind === 'q' ? ' qd ans ans-red' : kind === 'mv' ? ' mv ans ans-blue' : '');
+  function dotEl(kind) { /* given: 검정(문제), q: 빨강(몫 소수점) */
+    var cls = 'vd-dot' + (kind === 'q' ? ' qd ans ans-red' : '');
     return el('span', cls);
   }
   function vcell(extra) { return el('span', 'vd-c' + (extra ? ' ' + extra : '')); }
@@ -437,7 +437,6 @@
       dc.appendChild(document.createTextNode(prob.bD.charAt(i)));
       if (prob.bDotOrig > 0 && i === prob.bDotOrig - 1) dc.appendChild(dotEl('given'));
       if (i === divCols - 1) {
-        if (prob.bDotMove > 0) dc.appendChild(dotEl('mv'));
         dc.appendChild(makeBracketSvg());
       }
       mrow.appendChild(dc);
@@ -447,7 +446,6 @@
       if (k2 < prob.aD.length) mc.appendChild(document.createTextNode(prob.aD.charAt(k2)));
       else mc.appendChild(el('span', 'ans ans-blue', '0')); /* 소수 끝자리 아래로 내려온 0 */
       if (prob.aDotOrig > 0 && k2 === prob.aDotOrig - 1) mc.appendChild(dotEl('given'));
-      if (prob.aDotMove > 0 && k2 === prob.aDotMove - 1) mc.appendChild(dotEl('mv'));
       mc.appendChild(el('span', 'vd-bar'));
       mrow.appendChild(mc);
     }
@@ -527,10 +525,6 @@
     legend.appendChild(document.createTextNode(' · '));
     legend.appendChild(el('b', 'red', '빨간색 = 최종 몫과 소수점 위치'));
   }
-  function legendSd3(legend) {
-    legendCommon(legend);
-    legend.appendChild(document.createTextNode(' · 파란 점 = 옮긴 소수점(제수 소수 자릿수만큼 오른쪽으로)'));
-  }
   function legendSd2(legend) {
     legendCommon(legend);
     legend.appendChild(document.createTextNode(' · 소수 끝자리 아래로 내려온 0은 파란색 · 몫의 0 자리는 줄을 건너뛰고 다음 자리를 이어 내림'));
@@ -559,13 +553,13 @@
         label: '1) 자릿수가 다른 두 소수의 나눗셈',
         count: 12, cls: 'cols-ddiv', kind: 'ddiv', code: 'n',
         generate: generateDdivPage, build: buildDdivProblem, buildAnswer: buildDdivAnswer,
-        serialize: serializeDdiv, parse: parseDdivItem, legend: legendSd3
+        serialize: serializeDdiv, parse: parseDdivItem, legend: legendCommon
       },
       sd4: {
         label: '2) 자연수 ÷ 소수',
         count: 12, cls: 'cols-ddiv', kind: 'ddiv', code: 'o',
         generate: generateDdivPage, build: buildDdivProblem, buildAnswer: buildDdivAnswer,
-        serialize: serializeDdiv, parse: parseDdivItem, legend: legendSd3
+        serialize: serializeDdiv, parse: parseDdivItem, legend: legendCommon
       }
     },
     testApi: {
