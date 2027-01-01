@@ -124,16 +124,8 @@ var PT = (function () {
 
   var PAGE_CHOICES = [1, 2, 10, 30];
   function buildDefaultNotice() {
-    var parts = PT.gradeOrder.map(function (g) {
-      var bySem = {};
-      (UNITS[g] || []).forEach(function (u) {
-        var sem = u.semester || '1학기';
-        (bySem[sem] = bySem[sem] || []).push(u.label);
-      });
-      var segs = Object.keys(bySem).map(function (sem) { return sem + ' ' + bySem[sem].join(' · '); });
-      return g + ' ' + segs.join(' / ');
-    });
-    return '시제품 · ' + parts.join(' / ') + '을 지원합니다. · 학습지 우상단 QR을 폰으로 찍거나 클릭하면 정답 화면이 열립니다.';
+    /* 기본 안내문 없음 — 미지원 학년·학기 클릭 시 뜨는 토스트(UNSUPPORTED_NOTICE)만 그대로 둔다. */
+    return '';
   }
   /* 학년 모듈(js/grade4~6.js)이 모두 등록된 뒤 init()에서 채운다. */
   var DEFAULT_NOTICE = '';

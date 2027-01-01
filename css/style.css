@@ -71,6 +71,7 @@
   .btn:hover { filter: brightness(1.06); }
   .actions { margin-left: auto; }
   .notice { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .notice:empty { display: none; } /* 기본 안내문을 비웠을 때 빈 영역·여백이 남지 않게 */
   .notice.flash { color: #b45309; font-weight: 700; }
 
   /* ================= 학습지 (A4) ================= */
